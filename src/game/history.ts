@@ -11,6 +11,7 @@ type Save={version:1,settings:Settings,plays:Play[],
  // Calendar doors that have been opened, by 'club/hole': the best result
  // under par (1 birdie, 2 eagle…) already shown behind the door.
  opened:Record<string,number>}
+// Never rename this key or the club ids: players would lose what they saved.
 const key='bebriuko-golfas'
 const fresh=():Save=>({version:1,
  settings:{club:'vilkes',hole:1,tee:'yellow',mode:'drag',audio:true,music:true,gifts:true},

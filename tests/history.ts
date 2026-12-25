@@ -20,4 +20,13 @@ reveal('europos',5);assert.equal(birds(),1);assert.equal(door('europos',5).shown
 newRound('vgolf');assert.equal(save.plays.length,4)
 // The same after the page is opened again.
 assert.deepEqual(parse(kept.get('bebriuko-golfas')!),save)
+
+// Saves made by the first published version must always be read back whole.
+const {clubs}=await import('../src/course/clubs')
+assert.deepEqual([...kept.keys()],['bebriuko-golfas'])
+for(const id of ['vilkes','europos','vgolf','klaipeda'])assert(clubs.some(c=>c.id===id),'club id '+id+' is gone')
+const first={version:1,settings:{club:'klaipeda',hole:7,tee:'white',mode:'tap',audio:false,music:false,gifts:false},
+ plays:['vilkes','europos','vgolf','klaipeda'].map((club,i)=>({club,hole:i+1,tee:'yellow',par:4,strokes:3+i,at:1798214447542+i})),
+ round:{club:'klaipeda',scores:{4:6}},opened:{'vilkes/1':1,'klaipeda/18':2}}
+assert.deepEqual(parse(JSON.stringify(first)),first)
 console.log('history ok')

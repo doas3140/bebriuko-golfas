@@ -1,7 +1,8 @@
 import type {CourseData} from './map'
 
 // The four clubs. Their courses are large, so each is read only when it is
-// about to be played.
+// about to be played. The id is stored in every player's saved history: the
+// name may change, the id never.
 export const clubs=[
  {id:'vilkes',name:'Vilkė'},
  {id:'europos',name:'Europa'},
