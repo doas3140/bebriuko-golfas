@@ -88,23 +88,34 @@ function pitMesh(b:typeof hole.bunkers[number],map:T.Texture,stride=1){
 }
 
 // Keep every metre along the perimeter at both detail levels. A fan
-// joins those samples to the coarse interior without T-junctions.
+// joins those samples to the coarse interior without T-junctions. Greens
+// are drawn every half metre so that the ball touches the turf it rolls on.
 function tile(left:number,top:number,w:number,h:number,step:number,
  paint=(x:number,z:number)=>[(x-active.view.left)/active.view.width,1-(z-active.view.top)/active.view.depth]){
  const positions:number[]=[],uv:number[]=[],indices:number[]=[]
  const vertices=new Map<number,number>()
+ const fine=(i:number,j:number)=>step===1&&i>=0&&j>=0&&i<w&&j<h&&
+   [0,1].some(a=>[0,1].some(b=>hole.green.contains(left+i+a,top+j+b)))
  function vertex(i:number,j:number){
-   const key=i+j*(w+1),existing=vertices.get(key)
+   const key=2*i+2*j*(2*w+1),existing=vertices.get(key)
    if(existing!==undefined)return existing
    const x=left+i,z=top+j,id=positions.length/3
    vertices.set(key,id)
-   positions.push(x,active.terrain(x,z),z)
+   // A midpoint shared with a metre square lies on that square's edge.
+   const u=i%1,v=j%1,y=u&&!v&&!(fine(i-u,j)&&fine(i-u,j-1))?(active.terrain(x-u,z)+active.terrain(x+u,z))/2:
+     v&&!u&&!(fine(i,j-v)&&fine(i-1,j-v))?(active.terrain(x,z-v)+active.terrain(x,z+v))/2:active.terrain(x,z)
+   positions.push(x,y,z)
    uv.push(...paint(x,z))
    return id
  }
  for(let j=0;j<h;j+=step)for(let i=0;i<w;i+=step){
    if(step===1&&hole.bunkers.some(b=>b.covers(left+i,top+j)))continue
    const r=i+step,b=j+step
+   if(fine(i,j)){
+     for(const v of [j,j+.5])for(const u of [i,i+.5])
+       indices.push(vertex(u,v),vertex(u,v+.5),vertex(u+.5,v),vertex(u,v+.5),vertex(u+.5,v+.5),vertex(u+.5,v))
+     continue
+   }
    if(step===1||i&&j&&r<w&&b<h){
      indices.push(vertex(i,j),vertex(i,b),vertex(r,j),vertex(i,b),vertex(r,b),vertex(r,j))
      continue

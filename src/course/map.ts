@@ -16,7 +16,7 @@ export type Bridge={x:number,z:number,angle:number,length:number,width:number,y:
 export type CourseData={
  name:string,size:XY,fairways:Area[],bunkers:Area[],streams:[number,number,number,number][][],
  ponds:{level:number,ring:Area}[],buildings:{h:number,ring:Area}[],bridges:Bridge[],holes:HoleData[],
- layers:{base:number,cols:number,rows:number,heights:string,cover:string,count:number,trees:string}
+ layers:{base:number,cell:number,cols:number,rows:number,heights:string,cover:string,count:number,trees:string}
 }
 export let map:CourseData,width=0,depth=0
 
@@ -25,8 +25,8 @@ function bytes(text:string){
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
  return unzlibSync(out)
 }
-let cols=0,rows=0
-// Heights every metre in centimetres, stored as the difference from the
+let cols=0,rows=0,cell=1
+// Heights every `cell` metres in centimetres, stored as the difference from the
 // plane through the three neighbours already read.
 export let heights:Float32Array
 function readHeights(layers:CourseData['layers']){
@@ -40,7 +40,7 @@ function readHeights(layers:CourseData['layers']){
 }
 const spline=(a:number,b:number,c:number,d:number,t:number)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
 export function elevation(x:number,z:number){
- x=Math.max(1,Math.min(cols-2.001,x));z=Math.max(1,Math.min(rows-2.001,z))
+ x=Math.max(1,Math.min(cols-2.001,x/cell));z=Math.max(1,Math.min(rows-2.001,z/cell))
  const i=Math.floor(x),j=Math.floor(z),u=x-i,v=z-j,h=heights
  let k=(j-1)*cols+i
  const a=spline(h[k-1],h[k],h[k+1],h[k+2],u);k+=cols
@@ -143,7 +143,7 @@ export function deck(x:number,z:number){
 }
 
 export function load(data:CourseData){
- map=data;[width,depth]=data.size;({cols,rows}=data.layers)
+ map=data;[width,depth]=data.size;({cols,rows,cell}=data.layers)
  heights=readHeights(data.layers);ground=bytes(data.layers.cover);forest=readTrees(data.layers)
  greens=data.holes.map(h=>shape(h.green))
  greenAt=index(greens,bounds)

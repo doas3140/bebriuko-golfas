@@ -1,11 +1,17 @@
 from base import *
-from reg import feats
-import pickle
-fit=json.load(open('fit.json'));cand=[]
-for n in range(1,19):
-    r=fit[str(n)];m=complex(*r['m']);t=complex(*r['t'])
-    for u,v,a,_,_ in feats(n)[3]:
-        q=m*(u-1j*v)+t;cand.append((q.real-E0,N1-q.imag,a*abs(m)**2,n))
+import pickle,os
+# Bunkers read off the club's hole plans, as map positions. The plans are not
+# public; bunkeriai.json holds what was measured on them. Delete it to redo that.
+F=os.path.dirname(os.path.realpath(__file__))+'/bunkeriai.json'
+if not os.path.exists(F):
+    from reg import feats
+    fit=json.load(open('fit.json'));cand=[]
+    for n in range(1,19):
+        r=fit[str(n)];m=complex(*r['m']);t=complex(*r['t'])
+        for u,v,a,_,_ in feats(n)[3]:
+            q=m*(u-1j*v)+t;cand.append((float(q.real-E0),float(N1-q.imag),float(a*abs(m)**2),n))
+    json.dump(cand,open(F,'w'))
+cand=[tuple(q) for q in json.load(open(F))]
 old=pickle.load(open('pits.pkl','rb'))
 for p in old:
     if p[4]>.4 and p[3]>.66:cand.append((p[0],p[1],p[2],0))

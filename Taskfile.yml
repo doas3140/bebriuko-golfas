@@ -10,6 +10,38 @@ tasks:
     cmds:
       - task --list
 
+  setup:
+    desc: Paruošti viską naujame kompiuteryje – bibliotekas, lazerio duomenis (5,3 GB) ir oro nuotraukas iš geoportal.lt
+    cmds:
+      - npm ci
+      - task: python
+      - .venv/bin/python tools/duomenys/parsiusti.py nuotraukos
+      - task: lazeris
+
+  python:
+    internal: true
+    cmds:
+      - python3 -m venv .venv
+      - .venv/bin/pip install -q -r tools/reikalavimai.txt
+    status:
+      - .venv/bin/python -c "import laspy,lazrs,cv2,scipy,PIL"
+
+  lazeris:
+    internal: true
+    cmds:
+      - .venv/bin/python tools/duomenys/parsiusti.py lidar
+      - .venv/bin/python tools/duomenys/iskirpti.py
+    status:
+      - test "$(ls reference/duomenys/lidar/*_??.laz 2>/dev/null | wc -l)" -eq 22
+
+  zemelapiai:
+    desc: 'Iš naujo pagaminti aikštes, pvz. task zemelapiai ZINGSNIS=0.5 KLUBAI="vilkes europos" (reikia ~5 GB laisvos atminties)'
+    vars:
+      ZINGSNIS: '{{.ZINGSNIS | default "0.7"}}'
+      KLUBAI: '{{.KLUBAI | default "vilkes europos vgolf klaipeda"}}'
+    cmds:
+      - ZINGSNIS={{.ZINGSNIS}} PYTHON="$PWD/.venv/bin/python" bash tools/zemelapiai.sh {{.KLUBAI}}
+
   surinkti:
     desc: Surinkti žaidimą ir modelių peržiūrą į dist-local
     cmds:

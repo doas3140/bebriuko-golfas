@@ -1,19 +1,31 @@
 # Pirminiai lauko duomenys
 
-Iš jų `tools/zemelapis/generuoti.sh` sukuria `src/course/data/vilkes.json` (Wolf Golf Links),
-o `tools/klubai/visi.sh` – `europos.json`, `vgolf.json` ir `klaipeda.json`. Kiekvienas klubas – vienas failas.
+Viskas, ko reikia aikštėms pagaminti iš naujo. Naujame kompiuteryje:
+
+```
+task setup                                       # bibliotekos, lazerio duomenys (5,3 GB) ir oro nuotraukos iš geoportal.lt
+task zemelapiai                                  # visos keturios aikštės, aukščiai kas 0,7 m
+task zemelapiai ZINGSNIS=0.5 KLUBAI="europos"    # smulkesnis tinklelis, tik vienas klubas
+npm run test:holes                               # palygina reljefą su lazerio taškais ir pražaidžia visas duobutes
+```
+
+Reikia `python3` (su `venv`), `task`, Node.js ir ~5 GB laisvos atminties. Klubai gaminami po vieną.
+`src/course/data/<klubas>.json` – rezultatas; žaidimas pats jokio Python nenaudoja.
 
 | Kas | Kur | Git'e | Šaltinis ir licencija |
 |---|---|---|---|
-| Lazerinis skenavimas (LiDAR), 4 kvadratai `57_19_14/15/19/20.laz`, 217 MB | `lidar/` | ne (per dideli) | geoportal.lt rinkinys Lidar_DR_LT, © Nacionalinė žemės tarnyba prie AM. Atviri duomenys; pagal platintojo aprašą – CC BY 4.0. Skenuota 2019 m. |
-| Ortofoto ORT10LT, viso lauko vaizdas, 28 MB | `ortofoto/` | ne (per didelis) | geoportal.lt, © Nacionalinė žemės tarnyba prie AM |
-| Keliai, pastatai, tiltai, vanduo | `osm/map.json` | taip | © OpenStreetMap bendradarbiai, ODbL |
-| LiDAR kitiems trims klubams, 18 kvadratų, 5,1 GB: Klaipėda `24_57_03/04/08/09`, `24_58_23/24` (2022 m., ~12 taškų/m²); V Golf `74_35_03/04/08/09/13/14` (2025 m., ~48 taškai/m²); Europos centras `76_37_14/15/19/20/24/25` (2025 m., ~55 taškai/m²) | `lidar/` | ne (per dideli) | geoportal.lt, © Nacionalinė žemės tarnyba prie AM, CC BY 4.0 |
-| Kitų trijų klubų keliai, pastatai, vanduo, dalis kontūrų | `osm/{europos,vgolf,klaipeda}.json` | taip | © OpenStreetMap bendradarbiai, ODbL |
-| Kitų trijų klubų ortofoto ir klubų planai | `../klubai/` | ne (neviešinti) | geoportal.lt; klubų svetainės |
-| Atstumai, par ir SI | `tools/klubai/*-kontur.py` | taip | Europos centras – klubo svetainė; V Golf ir Klaipėda – GolfPass kortelės (jardai perskaičiuoti metrais) |
-| Klubo duobučių planai ir rezultatų kortelė | `../wolfgolf/` | ne (klubo autorių teisės – neviešinti) | wolfgolf.lt |
-| Tarpiniai skaičiavimai | `darbas/` | ne | sukuria `generuoti.sh` |
+| Lazerinis skenavimas (LiDAR), iškirptas iki aikščių ribų + 5 m: `x, y, z`, atspindžio stiprumas, taško klasė | `lidar/` (1,3 GB) | ne (per dideli); iškerpa `task setup` | geoportal.lt rinkinys Lidar_DR_LT, © Nacionalinė žemės tarnyba prie AM. Atviri duomenys; pagal platintojo aprašą – CC BY 4.0. Pakeista: iškirpta, pašalinti nenaudojami laukai |
+| Tie patys 22 kvadratai neiškirpti, 5,3 GB | `lidar-pirminiai/` | ne | atsisiunčia `task setup`; iškirpus galima ištrinti |
+| Ortofoto ORT10LT, 4 aikštės, ~55 MB | `ortofoto/`, `../klubai/*/oro-nuotrauka.jpg` | ne: atviros licencijos neradome | © geoportal.lt, © Nacionalinė žemės tarnyba; atsisiunčia `task setup` |
+| Keliai, pastatai, tiltai, vanduo | `osm/map.json` (Vilkė), `osm/{europos,vgolf,klaipeda}.json` | taip | © OpenStreetMap bendradarbiai, ODbL |
+| Atstumai, par ir SI | `src/course/scorecard.json`, `tools/klubai/*-kontur.py` | taip | Vilkė ir Europa – klubų svetainės; V Golf ir National – GolfPass kortelės (jardai perskaičiuoti metrais) |
+| Klubų planai | `../wolfgolf/`, `../klubai/` | ne (klubų autorių teisės – neviešinti) | klubų svetainės. Gaminant aikštes nereikalingi: iš jų nustatyti kontūrai jau yra `tools/` |
+| Tarpiniai skaičiavimai | `darbas/` | ne | sukuria `task zemelapiai`; galima ištrinti |
+
+Šaltinių sąrašas su kontrolinėmis sumomis – `tools/duomenys/saltiniai.json`. Jei geoportal.lt nuotraukas ar skenavimą atnaujintų,
+siuntimo scenarijus apie tai įspėja: tada aikštės išeis kiek kitokios. Tiems patiems rezultatams išsaugok `lidar/`, `ortofoto/` ir `../klubai/` kopiją.
+
+Skenavimo metai ir žemės taškų tankis: Vilkė 2019 m. (~5 taškai/m²), National 2022 m. (~6), V Golf 2025 m. (~11), Europa 2025 m. (~12).
 
 Žaidime nurodoma: „Reljefas: © Nacionalinė žemės tarnyba (CC BY 4.0) · © OpenStreetMap bendradarbiai“.
 
@@ -25,15 +37,19 @@ Vienas metras žaidime = vienas metras tikrovėje. `x = E − 488100`, `z = 5997
 
 ## Tikslumas
 
+Aukščiai įrašyti kas 0,7 m centimetro tikslumu (toliau nei 80 m nuo žaidimo vietų – 4 cm), tarp jų – glotnus paviršius.
+Glotninimas (~0,4 m) parinktas pagal lazerio taškus, kurie iš skaičiavimo buvo išimti: mažiau glotninant įsimaišo matavimo
+triukšmas, daugiau – dingsta tikri nuolydžiai. Smulkesnis nei 0,5 m tinklelis nieko neprideda, nes taškai sudedami į 0,5 m langelius.
+
 `npm run test:holes` lygina žaidimo reljefą su 4500 atsitiktinių pirminių lazerio taškų kiekvienam klubui (`tests/relief/`).
 Vidutinė kvadratinė paklaida:
 
 | Klubas | Greenai | Ferveiai | Rafas |
 |---|---|---|---|
-| Wolf Golf Links | 0,037 m | 0,026 m | 0,059 m |
-| Europos centras | 0,025 m | 0,010 m | 0,016 m |
-| V Golf | 0,020 m | 0,011 m | 0,019 m |
-| Klaipėda | 0,020 m | 0,012 m | 0,019 m |
+| Vilkė | 0,009 m | 0,013 m | 0,058 m |
+| Europa | 0,009 m | 0,009 m | 0,013 m |
+| V Golf | 0,007 m | 0,010 m | 0,015 m |
+| National | 0,012 m | 0,012 m | 0,017 m |
 
 Smėlis, vandens krantai ir startų aikštelės modeliuojami atskirai, todėl į šį palyginimą neįeina.
 Tai atitikimas skenavimui; paties skenavimo aukščio paklaida – maždaug iki 0,1 m.

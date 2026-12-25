@@ -7,6 +7,10 @@ reference/wolfgolf/
 
 # Dideli pirminiai duomenys: žr. reference/duomenys/README.md
 reference/duomenys/lidar/
+reference/duomenys/lidar-pirminiai/
+*.part
+*.part.laz
+.venv/
 reference/duomenys/ortofoto/
 reference/duomenys/darbas/
 reference/klubai/

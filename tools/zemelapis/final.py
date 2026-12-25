@@ -47,8 +47,8 @@ for t,p in W_:
     ponds.append((m,lev));print('pond %.0f m2 osm %.0f level %.2f rim %.2f'%(m.sum()*c*c,m0.sum()*c*c,lev,np.median(Z[rim])))
 # ---- relief
 near=nd.distance_transform_edt(~(fair|greens|tees))*c
-g=nd.gaussian_filter(Z,1.0);t=np.clip((near-55)/25,0,1);g=g*(1-t)+nd.gaussian_filter(Z,5)*t
-wg=nd.gaussian_filter(greens.astype(float),2);g=g*(1-wg)+nd.gaussian_filter(Z,3)*wg
+# 0.45 m of smoothing predicts laser returns left out of the map best
+g=nd.gaussian_filter(raw,.9);t=np.clip((near-55)/25,0,1);g=g*(1-t)+nd.gaussian_filter(Z,5)*t
 wt=nd.gaussian_filter(tees.astype(float),1);g=g*(1-wt)+nd.gaussian_filter(Z,2)*wt
 yy,xx=np.mgrid[0:h2,0:w2]*c+c/2
 wet=np.zeros_like(greens)

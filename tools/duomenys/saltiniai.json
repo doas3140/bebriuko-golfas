@@ -1,0 +1,139 @@
+{
+ "frames": {
+  "vilkes": [
+   488100,
+   5997750,
+   1300,
+   1370
+  ],
+  "europos": [
+   583440,
+   6087580,
+   1500,
+   1740
+  ],
+  "vgolf": [
+   572020,
+   6079100,
+   1340,
+   1720
+  ],
+  "klaipeda": [
+   322680,
+   6190670,
+   1060,
+   2010
+  ]
+ },
+ "lidar": {
+  "vilkes": [
+   "57_19_14",
+   "57_19_15",
+   "57_19_19",
+   "57_19_20"
+  ],
+  "europos": [
+   "76_37_14",
+   "76_37_15",
+   "76_37_19",
+   "76_37_20",
+   "76_37_24",
+   "76_37_25"
+  ],
+  "vgolf": [
+   "74_35_03",
+   "74_35_04",
+   "74_35_08",
+   "74_35_09",
+   "74_35_13",
+   "74_35_14"
+  ],
+  "klaipeda": [
+   "24_57_03",
+   "24_57_04",
+   "24_57_08",
+   "24_57_09",
+   "24_58_23",
+   "24_58_24"
+  ]
+ },
+ "lidar_url": "https://www.geoportal.lt/download/lidar/{sheet}.zip",
+ "photos": {
+  "url": "https://www.geoportal.lt/mapproxy/nzt_ort10lt_recent_public/MapServer/tile/11/{row}/{col}",
+  "origin": [
+   -5122000,
+   10000100
+  ],
+  "res": 0.26458386250105836,
+  "files": {
+   "vilkes": {
+    "path": "reference/duomenys/ortofoto/ort10lt.png",
+    "E0": 488092.28685124125,
+    "N1": 5997729.32859199,
+    "snap": 0.5,
+    "size": [
+     4864,
+     5120
+    ],
+    "pixels": "eda1a6fcfdce0c72a6595047e77f98c85302439a242c5e9e191d8ab092f4cff0"
+   },
+   "europos": {
+    "path": "reference/klubai/2-europos-centro/oro-nuotrauka.jpg",
+    "E0": 583419.8107198017,
+    "N1": 6087599.423271757,
+    "snap": 0,
+    "size": [
+     5855,
+     6716
+    ],
+    "pixels": "76a94c2f6c2ef97ab1dc4a9346344c9a9e197368ac495d0f9b46156c02d07253"
+   },
+   "vgolf": {
+    "path": "reference/klubai/3-v-golf-vilnius/oro-nuotrauka.jpg",
+    "E0": 572003.7203983269,
+    "N1": 6079121.694193528,
+    "snap": 0,
+    "size": [
+     5167,
+     6636
+    ],
+    "pixels": "de77ba7b3db6aa3ef26935367ba8ddd858e0252c9b179b587b88525ea2804ff0"
+   },
+   "klaipeda": {
+    "path": "reference/klubai/4-national-golf-klaipeda/oro-nuotrauka.jpg",
+    "E0": 322653.32433022157,
+    "N1": 6190692.813725706,
+    "snap": 0,
+    "size": [
+     4159,
+     7761
+    ],
+    "pixels": "130e6ab8bca6fde6bfa106e0d8e2847c121a24043a77319dcad53bed69738bef"
+   }
+  }
+ },
+ "sha256": {
+  "57_19_14": "b0c3e15c155b03321bbab8eddf89ceee3e36c2d7d09a0288c1eeeec9a0163e9f",
+  "57_19_15": "0ef0343019ef3113491156249d18198186c1c91ca7cbf2c6ab60ff1ff92dc1c1",
+  "57_19_19": "8a1340cdcaf03fb6f36ea0ba20a22df0fa1b412dde75ca69183a8627ade8801d",
+  "57_19_20": "f06c95bd27bdf10ff0d6180b5e4d56c9d5141e269aca1f2b9ea177d0385d9046",
+  "76_37_14": "4593c935792fef7354563180bf7651ef8e2870310faf57585ce45baa7aec20f6",
+  "76_37_15": "f76373c4d1603e13c9442b04b79d6bfa368457d7948ffdb240beb55102082d1d",
+  "76_37_19": "aca1599cd288cf71155d5d4b9cf9ae0bb7ff6e290f009abb20ed0483cf2f6e85",
+  "76_37_20": "26f2a5ee0cd4f5b4e438a21789db67106d4d6bd75744610f3acd9e2def74fe16",
+  "76_37_24": "493c8ad68cf530f149362260db41eaea570ad06e7826fc2f7d40a3796cb18cb1",
+  "76_37_25": "97e2677f533e4d7035e475c28312d6fdddd5bda2e73405e959bba31ecd61b85f",
+  "74_35_03": "9af443e8a70ba4469a556dce6add372b814468d0f2f1c2add9379d5269bf41d1",
+  "74_35_04": "840b1595677c2f104106789ff29f04f71179f99a010d08b4f4e434594a75cd76",
+  "74_35_08": "41e73597135092eb5044ecd62aef87271b3968df78aa1d1accaeca14881d62ce",
+  "74_35_09": "c6a753faaa4a51dc41e3c7baa5815d510a19869d853a1f317eb24ad07d1866c4",
+  "74_35_13": "4d0a15459b29a0fb79dbb5f38a228eae508bf97e290593b73952edff92c34919",
+  "74_35_14": "86de86da14f506490b061dca0580dea14c637ea9dfdf364832e7c82c2e6f6778",
+  "24_57_03": "cc6a74e2ac8729c118b3f1fffa61b6e7534dad3922c5c7784466bdf4a2c61038",
+  "24_57_04": "3db54d3855149e7b71cd7b6b938503b68e07648916403999a041fc00c9923da5",
+  "24_57_08": "8f727d8b5ad4a9dabd3389bc19cd9664928eba2dfa86700f2c01f1137e08eb3c",
+  "24_57_09": "b6f9d515453df8642b52527a060ce97f3934cd63e31537723087abeb53d7455b",
+  "24_58_23": "fe975b7572cc5758c897fc04249047bb8cda327382d8530f9615bbb2bf3b3871",
+  "24_58_24": "cc3e5881cf5ff613b023bc226495af3c21f5bb4bff350c97cd59b21f4d37c961"
+ }
+}

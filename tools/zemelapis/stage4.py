@@ -1,5 +1,5 @@
 from base import *
-import pickle,zlib,base64
+import pickle,zlib,base64,os
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import dijkstra
 q=np.load('stage2.npz');g,fairm,greenm,wet,near=[q[k] for k in('g','fair','greens','wet','near')];P=pickle.load(open('stage2.pkl','rb'))
@@ -136,8 +136,8 @@ for n in range(1,19):
     sl=max(abs(zat(pin[0]+1,pin[1])-zat(pin[0]-1,pin[1]))/2,abs(zat(pin[0],pin[1]+1)-zat(pin[0],pin[1]-1))/2)
     print(n,'line %.0f path %.0f card %d'%(tl[-1],ln[-1],card[n]['white']),{k_:(round(float(np.hypot(*(v-pin)))),card[n][k_]) for k_,v in tees.items()},'marks',[m[0] for m in marks],'water',[w_[0] for w_ in wl],'pin slope %.1f%%'%(sl*100),'dz tee->pin %.1f'%(zat(*pin)-zat(*tees['white'])),h.get('ob','') and h['ob'][0])
 # ---- binary layers
-def node(a):  # value at metre corners
-    b=np.pad(a,1,mode='edge');return ((b[:-1,:-1]+b[1:,:-1]+b[:-1,1:]+b[1:,1:])/4)[::2,::2]
+step=float(os.environ.get('ZINGSNIS',.7));gx_,gz_=int(W/step)+2,int(H/step)+2;at_=np.meshgrid(np.arange(gz_)*step/c-.5,np.arange(gx_)*step/c-.5,indexing='ij')  # heights every ZINGSNIS metres
+node=lambda a:nd.map_coordinates(a.astype(float),at_,order=3,mode='nearest')
 Hn=node(g);base=float(np.floor(Hn.min()));qv=np.round((Hn-base)*100)
 nn=node(near);far=nn>80;qv[far]=np.round(qv[far]/4)*4;qv=qv.astype(np.int32)
 print('grid',qv.shape,'range',qv.min(),qv.max())
@@ -153,9 +153,8 @@ tb=np.concatenate([np.round(a[:,0]*10).astype('<u2').tobytes(),np.round(a[:,1]*1
 zt=zlib.compress(tb,9)
 print('bytes height',len(zh),'cover',len(zc),'trees',len(a),len(zt),'json',len(json.dumps(out,default=float,separators=(',',':'))))
 b64=lambda b:base64.b64encode(b).decode()
-import os
 D='../../../src/course/data/';os.makedirs(D,exist_ok=True)
 # Vienas failas klubui, kaip ir tools/klubai/gamyba.py
 out['name']='Wolf Golf Links';out['holes']=[{**{k:card[h['n']][k] for k in ['n','par','si','white','yellow','red']},**h} for h in out['holes']]
-out['layers']=dict(base=base,cols=W+1,rows=H+1,heights=b64(zh),cover=b64(zc),count=len(a),trees=b64(zt))
+out['layers']=dict(base=base,cell=step,cols=gx_,rows=gz_,heights=b64(zh),cover=b64(zc),count=len(a),trees=b64(zt))
 json.dump(out,open(D+'vilkes.json','w'),default=float,separators=(',',':'))

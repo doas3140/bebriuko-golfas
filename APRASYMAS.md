@@ -116,7 +116,7 @@ Visos 18 duobučių yra vienas bendras reljefas (1300 × 1370 m, vienas metras �
 Kiekviena duobutė – langas į tą patį žemėlapį, todėl matosi gretimos duobutės, klubo pastatas, kelias ir upelis.
 Meniu mygtukas „Laukas“ atveria bendrą žemėlapį, kuriame pasirenkama pradinė duobutė; toliau žaidžiama iki 18-osios.
 
-- **Reljefas:** valstybinis lazerinis skenavimas (2019 m., jau po aikštyno pastatymo), aukščiai kas 1 m, tarp jų glotni interpoliacija.
+- **Reljefas:** valstybinis lazerinis skenavimas (2019 m., jau po aikštyno pastatymo), aukščiai kas 0,7 m, tarp jų glotni interpoliacija.
 - **Greenai, ferveiai, bunkeriai:** klubo planai, tiksliai uždėti ant ortofoto nuotraukos; bunkerių gylis išmatuotas (0,4–1 m).
 - **Startai:** ant tikrų starto aikštelių, kurios reljefe matosi kaip lygūs stačiakampiai.
 - **Medžiai:** vieta, aukštis ir lajos plotis iš skenavimo.
@@ -135,7 +135,7 @@ Jokio serverio nereikia: ir žaidimas, ir modelių peržiūra veikia vien naršy
 
 ## 14. Bunkeriai
 
-Bunkerių forma ir gylis – iš skenavimo (0,4–1 m). Pridėtas tik ~20 cm smėlio kraštas, kurio 1 m tinklelis neparodo. Forma veikia ir vaizdą, ir fiziką.
+Bunkerių forma ir gylis – iš skenavimo (0,4–1 m). Pridėtas tik ~20 cm smėlio kraštas, kurio 0,7 m tinklelis neparodo. Forma veikia ir vaizdą, ir fiziką.
 
 ## 15. Riedėjimas
 

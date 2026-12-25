@@ -106,7 +106,7 @@ for m0 in seeds:
         used|=mi;ponds.append((mi,float(lv)));print('  pond %.0f m2 of %.0f level %.2f'%(mi.sum()*c*c,m0.sum()*c*c,lv),nd.center_of_mass(mi)[1]*c//1,nd.center_of_mass(mi)[0]*c//1)
 # ---- relief
 t=np.clip((near-55)/25,0,1);g=nd.gaussian_filter(raw,.8);g=g*(1-t)+nd.gaussian_filter(raw,5)*t
-for m,s,b in((greens,2.6,2),(tees,2,1)):w=nd.gaussian_filter(m.astype(float),b);g=g*(1-w)+nd.gaussian_filter(raw,s)*w
+w=nd.gaussian_filter(tees.astype(float),1);g=g*(1-w)+nd.gaussian_filter(raw,2)*w
 wet=np.zeros_like(fair)
 for b in branches:
     q=resample(np.c_[b['p'],b['lev'],b['half']],.5);i,j=(q[:,1]/c).astype(int).clip(0,h2-1),(q[:,0]/c).astype(int).clip(0,w2-1);sd=np.ones((h2,w2),bool);sd[i,j]=0;lm=np.zeros((h2,w2));hm=lm.copy();lm[i,j]=q[:,2];hm[i,j]=q[:,3]
@@ -258,12 +258,13 @@ for h in holes:
     rest=lambda p:np.hypot(*np.diff(np.r_[[p],line[1:-1],[pin]],axis=0).T).sum()
     print(n,'par',h['par'],'line %.0f path %.0f'%(tl[-1],ln),{k:(round(float(rest(v))),h[k]) for k,v in ts.items()},'green %.0f m2 pin slope %.1f%%'%(gm.sum()*c*c,psl),'climb %.1f'%(zat(*pin)-zat(*ts['white'])),'water',[w[0] for w in wl],*note,flush=True)
 # ---- compact layers
-node=lambda a:(lambda b:((b[:-1,:-1]+b[1:,:-1]+b[:-1,1:]+b[1:,1:])/4)[::2,::2])(np.pad(a,1,mode='edge'))
+step=float(os.environ.get('ZINGSNIS',.7));gx_,gz_=int(W/step)+2,int(H/step)+2;at_=np.meshgrid(np.arange(gz_)*step/c-.5,np.arange(gx_)*step/c-.5,indexing='ij')  # heights every ZINGSNIS metres
+node=lambda a:nd.map_coordinates(a.astype(float),at_,order=3,mode='nearest')
 Hn=node(g);base=float(np.floor(Hn.min()));qv=np.round((Hn-base)*100);nn=node(near);qv[nn>80]=np.round(qv[nn>80]/4)*4;far=nn>200;qv[far]=np.round(qv[far]/10)*10;qv=qv.astype(np.int32);pd=np.zeros_like(qv);pd[0,1:]=qv[0,:-1];pd[1:,0]=qv[:-1,0];pd[1:,1:]=qv[1:,:-1]+qv[:-1,1:]-qv[:-1,:-1];d=qv-pd;zz=np.where(d>=0,2*d,-2*d-1).astype(np.uint16);zh=zlib.compress(np.concatenate([(zz&255).astype(np.uint8).ravel(),(zz>>8).astype(np.uint8).ravel()]).tobytes(),9)
 dn=lambda a:a.reshape(H,2,W,2).mean((1,3))>=.5;cov=np.zeros((H,W),np.uint8);cov[dn(dry)]=1;cov[dn(road)]=3;wm=dn(wood);cov[wm]=10+np.minimum(40,wdep.reshape(H,2,W,2).mean((1,3))[wm]).astype(np.uint8);zc=zlib.compress(cov.tobytes(),9)
 T_=[t for t in trees if not(t[4]<3 and wdep[int(t[1]/c),int(t[0]/c)]>26) and near[int(t[1]/c),int(t[0]/c)]<330];T_.sort(key=lambda t:(int(t[1]//32),int(t[0]//32)));a=np.array(T_)
 u16=lambda v:np.round(v*10).astype('<u2').tobytes();u8=lambda v:np.round(v).clip(0,255).astype(np.uint8).tobytes();zt=zlib.compress(b''.join([u16(a[:,0]),u16(a[:,1]),u8(a[:,2]*8),u8(a[:,3]*20),u8(a[:,4])]),9);b64=lambda b:base64.b64encode(b).decode()
-out['layers']=dict(base=base,cols=W+1,rows=H+1,heights=b64(zh),cover=b64(zc),count=len(a),trees=b64(zt))
+out['layers']=dict(base=base,cell=step,cols=gx_,rows=gz_,heights=b64(zh),cover=b64(zc),count=len(a),trees=b64(zt))
 tx=json.dumps(out,default=float,separators=(',',':'),ensure_ascii=False);open(f'{ROOT}/src/course/data/{club}.json','w').write(tx);print('bytes: heights',len(zh),'cover',len(zc),'trees',len(a),len(zt),'file',len(tx))
 # ---- a picture to check by eye
 v=np.zeros((h2,w2,3),np.uint8);v[:]=(83,149,57);v[dry]=(150,160,80);v[wood]=(45,90,55);v[fair]=(138,199,70);v[tees]=(170,225,110);v[greens]=(190,230,110);v[road]=(210,190,150);v[wet]=(50,140,200);v[bld]=(160,70,60);gy,gx=np.gradient(g,c);v=np.clip(v*np.clip(1+(-gx-gy)*1.6,.55,1.45)[...,None],0,255).astype('uint8')
