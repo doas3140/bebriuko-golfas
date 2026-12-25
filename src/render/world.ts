@@ -1,6 +1,8 @@
 import * as T from 'three'
 import {hazards} from './hazards'
 import {bird} from './bird'
+import {gifts} from './gifts'
+import type {Look} from '../ui/birds'
 import {active,distance,height,surface,hole,random,pit as pitAt,type Surface} from '../course/active'
 import * as course from '../course/map'
 import {colors,meadow,overview} from './ground'
@@ -174,7 +176,7 @@ function land(scene:T.Scene){
      ${turf.body}
    `)
  }
- material.customProgramCacheKey=()=>'land'+hole.n
+ material.customProgramCacheKey=()=>'land'+[width,depth,left,top]
  const chunks:T.LOD[]=[]
  function chunk(x:number,z:number,near:T.Mesh,far:T.Mesh,range:number){
    const group=new T.LOD()
@@ -227,15 +229,26 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
  scene.background=new T.Color('#426b40')
  scene.fog=new T.FogExp2('#c4e3de',.0048)
  const sky=new T.Mesh(new T.SphereGeometry(800,32,20),new T.ShaderMaterial({
-   side:T.BackSide,depthWrite:false,
+   side:T.BackSide,depthWrite:false,uniforms:{aurora:{value:0},time:{value:0}},
    vertexShader:'varying vec3 dir;void main(){dir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-   fragmentShader:`varying vec3 dir;
+   fragmentShader:`varying vec3 dir;uniform float aurora,time;
    void main(){
      vec3 d=normalize(dir);
      vec3 c=mix(vec3(1.,.845,.62),vec3(.22,.74,.92),smoothstep(-.06,.27,d.y));
      c=mix(c,vec3(.025,.31,.71),smoothstep(.2,.65,d.y));
      float sun=distance(d,normalize(vec3(.39,.21,-1.)));
      c+=vec3(.99,.69,.32)*exp(-sun*8.)+vec3(1.)*(1.-smoothstep(.053,.056,sun));
+     if(aurora>0.&&d.y>0.){
+       // Three slow curtains over a sky that turns towards dusk.
+       c=mix(c,vec3(.03,.07,.2),smoothstep(-.02,.13,d.y)*.86);
+       float a=atan(d.x,-d.z);
+       for(int i=0;i<3;i++){
+         float k=float(i),low=.055+.065*k+.045*sin(a*(2.+k)+time*(.16+.05*k)+k*2.)+.018*sin(a*9.-time*.4+k);
+         float up=(d.y-low)/(.17+.05*k),rays=.72+.28*sin(a*(58.+17.*k)+sin(time*.5+k)*3.);
+         float glow=smoothstep(0.,.07,up)*exp(-3.1*max(up,0.))*rays;
+         c+=glow*(.52-.1*k)*mix(vec3(.1,1.,.5),vec3(.62,.18,.95),clamp(up*1.4,0.,1.));
+       }
+     }
      gl_FragColor=vec4(c,1.);
      #include <colorspace_fragment>
    }`
@@ -278,6 +291,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
  scene.add(sun,sun.target,scenery,cup,stop,grid)
  const terrain=land(scene),woods=forest(scene)
  const spray=hazards(scene),robin=bird(scene)
+ const presents=gifts(scene,body.getObjectByName('head')!,sky.material)
  const chunks=[...terrain.chunks,...woods]
  const lawn=grass(terrain.map,terrain.mask)
  scene.add(lawn.mesh)
@@ -363,7 +377,9 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    board.visible=!menu
    dir.set(Math.sin(aim),0,-Math.cos(aim))
    const greenView=!menu&&putting&&hole.green.contains(p.x,p.z)
-   pin.visible=overview||!dropping&&(!putting||greenView&&distance(p)>4)
+   // The flag stays in for every shot from off the green, as in the physics.
+   const fringe=putting&&!hole.green.contains(game.pos.x,game.pos.z)
+   pin.visible=overview||!menu&&fringe&&!dropping||!dropping&&(!putting||greenView&&distance(p)>4)
    grid.visible=greenView&&!overview&&!following
    if(grid.visible&&path!==lastPath){
      lastPath=path
@@ -508,7 +524,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    else robin.hatch(game.elapsed,dir)
    ball.visible=!reaction&&phase!=='splash'
    shadow.position.copy(ball.position);shadow.position.y=height(ball.position.x,ball.position.z)+.018
-   ball.material.color.setScalar(T.MathUtils.clamp(1+Math.min(0,distance(p)<cupRadius?ball.position.y:0)*5,.12,1))
+   presents.ball(ball.material,T.MathUtils.clamp(1+Math.min(0,distance(p)<cupRadius?ball.position.y:0)*5,.12,1))
    shadow.visible=ball.visible&&!dropping&&distance(p)>cupRadius
    stop.visible=!!path&&!overview&&!following&&!swing
    if(path&&stop.visible){
@@ -536,6 +552,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    sky.position.copy(camera.position);sky.visible=!overview
    scene.fog=overview?null:fog
    renderer.shadowMap.enabled=!overview
+   presents.draw(camera,ball.position,following&&!dropping&&ball.visible,overview,innerHeight*density)
    const eye=overview?mapCamera:camera
    eye.updateMatrixWorld()
    for(const chunk of chunks)chunk.update(eye)
@@ -564,7 +581,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    renderer.renderLists.dispose()
    scene.clear()
  }
- return {renderer,dispose,start,draw,warm,pace,project(p:T.Vector3,overview:boolean){
+ return {renderer,dispose,start,draw,warm,pace,gifts:presents.set,plumage:(look:Look)=>robin.plumage(look),project(p:T.Vector3,overview:boolean){
    const v=p.clone().project(overview?mapCamera:camera)
    return {x:(1+v.x)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1&&v.z> -1}
  }}

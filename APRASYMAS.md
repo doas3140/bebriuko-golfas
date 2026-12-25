@@ -106,7 +106,7 @@ Atsisiųsta į `reference/wolfgolf/` (tik nuoroda modeliavimui, į žaidimą ne�
 - `siluetas.jpg` — viso aikštyno vaizdas iš viršaus;
 - `masterplan.webp/.png` — generalinis planas.
 
-- `WolfGolfLinks-scorecard-2026-web.jpg` — scorecard (perrašytas į `src/course/scorecard.json`);
+- `WolfGolfLinks-scorecard-2026-web.jpg` — scorecard (perrašytas į `src/course/scorecard.json`, iš ten patenka į `data/vilkes.json`);
 - `WolfGolfLinks-hole-10-v6.jpg` — 10-osios duobutės planas;
 - `WolfGolfLinks-course-map-2026-v7.jpg` — aikštyno žemėlapis.
 
@@ -158,3 +158,11 @@ Paukštelis (birdie): įmušus vienu smūgiu mažiau nei par, iš duobutės iš�
 ## 18. Pateris
 
 Pateris ne ant greeno siekia iki 25 m, galia įvertina lėtesnę žolę kelyje iki greeno.
+
+## 13. Keturi klubai, istorija ir paukštelių kalendorius
+
+- **Klubai:** Vilkė (Wolf Golf Links), Europa (Europos centro golfo klubas), V Golf, National (Klaipėda) – po 18 duobučių, visi iš lazerinio skenavimo. Svetainėje įkeliamas tik žaidžiamas klubas.
+- **Istorija:** kiekviena baigta duobutė, raundas ir nustatymai saugomi naršyklėje (`localStorage`, raktas `bebriuko-golfas`) ir atkuriami atvėrus žaidimą. Mygtukas „Rezultatai“ rodo rekordus, vidurkius ir paskutines duobutes.
+- **Paukštelių kalendorius:** 72 durelės – po vienas kiekvienai duobutei, už jų 72 skirtingi Lietuvos paukščiai. Paukštelis (birdie) atveria dureles, erelis paukštį nuauksuoja. Pritrūkus vieno smūgio pro plyšį žvilgčioja akys.
+- **Dovanos žaidime:** 3 paukšteliai – žvaigždžių uodega, 6 – kamuoliukas-burbuliukas, 10 – snygis, 18 – auksinis kamuoliukas, 36 – šiaurės pašvaistė, 72 – bebriuko karūna. Nustatymuose jas galima išjungti.
+- **Vėliava:** smūgiuojant ne nuo greeno vėliava lieka duobutėje. Kamuoliukas, pataikęs į kotą įprastu greičiu, įkrinta, o per stiprus atšoka (`npm run test:chips`).

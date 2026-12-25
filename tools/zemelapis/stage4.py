@@ -155,5 +155,7 @@ print('bytes height',len(zh),'cover',len(zc),'trees',len(a),len(zt),'json',len(j
 b64=lambda b:base64.b64encode(b).decode()
 import os
 D='../../../src/course/data/';os.makedirs(D,exist_ok=True)
-json.dump(out,open(D+'course.json','w'),default=float,separators=(',',':'))
-json.dump(dict(base=base,cols=W+1,rows=H+1,heights=b64(zh),cover=b64(zc),count=len(a),trees=b64(zt)),open(D+'layers.json','w'),separators=(',',':'))
+# Vienas failas klubui, kaip ir tools/klubai/gamyba.py
+out['name']='Wolf Golf Links';out['holes']=[{**{k:card[h['n']][k] for k in ['n','par','si','white','yellow','red']},**h} for h in out['holes']]
+out['layers']=dict(base=base,cols=W+1,rows=H+1,heights=b64(zh),cover=b64(zc),count=len(a),trees=b64(zt))
+json.dump(out,open(D+'vilkes.json','w'),default=float,separators=(',',':'))

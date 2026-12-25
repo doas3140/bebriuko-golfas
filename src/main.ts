@@ -4,8 +4,13 @@ import {Round} from './game/round'
 import {sound,unlock} from './game/sound'
 import {music} from './game/music'
 import {clubs,onGround,putter} from './physics/ball'
-import {active,cards,activate,hole,distance,type Tee} from './course/active'
+import {active,cards,activate,visit,hole,distance,type Tee} from './course/active'
 import {map as course} from './course/map'
+import {clubs as places,clubOf,read,type ClubId} from './course/clubs'
+import {save,kept,remember,record,newRound,door,birds,waiting,type Settings} from './game/history'
+import {createCalendar,peek} from './ui/calendar'
+import {birdOf} from './ui/birds'
+import {results} from './ui/results'
 import {overview} from './render/ground'
 
 const $=(id:string)=>document.getElementById(id)!
@@ -14,20 +19,100 @@ const dialog=(id:string)=>$(id) as HTMLDialogElement
 const canvas=$('course') as HTMLCanvasElement
 let view:Awaited<ReturnType<typeof world>>
 let loading=true
-const scores=new Map<number,number>()
-const delta=()=>Array.from(scores).reduce((sum,[n,v])=>sum+v-cards[n-1].par,0)
-const signed=(n:number)=>n>0?'+'+n:String(n)
-const picker=select('picker')
-for(const h of cards)picker.add(new Option(h.n+' duobutė',String(h.n)))
+let club:ClubId=save.settings.club
+const delta=()=>Object.entries(save.round.scores).reduce((sum,[n,v])=>sum+v-cards[Number(n)-1].par,0)
+const played=()=>save.round.club===club?Object.keys(save.round.scores).length:0
+const signed=(n:number)=>n>0?'+'+n:String(n).replace('-','−')
+const picker=select('picker'),clubPicker=select('club')
+for(const c of places)clubPicker.add(new Option(c.name,c.id))
+clubPicker.value=club
+for(let n=1;n<=18;n++)picker.add(new Option(n+' duobutė',String(n)))
+picker.value=String(save.settings.hole)
+// Settings are kept the moment they change.
+for(const id of ['mode','tee'] as const){
+ select(id).value=save.settings[id]
+ select(id).addEventListener('change',()=>remember({[id]:select(id).value}))
+}
+for(const id of ['audio','music','gifts'] as const){
+ const box=$(id) as HTMLInputElement
+ box.checked=save.settings[id]
+ box.addEventListener('change',()=>remember({[id]:box.checked} as Partial<Settings>))
+}
 function teeLabels(){
  const h=cards[picker.selectedIndex]
  for(const o of select('tee').options)o.text=o.text.split(' ·')[0]+' · '+h[o.value as Tee]+' m'
 }
-picker.onchange=teeLabels
-teeLabels()
+function pick(n:number){picker.value=String(n);teeLabels();remember({hole:n})}
+picker.onchange=()=>pick(Number(picker.value))
+function menuLines(){
+ $('birdCount').textContent='Kalendorius '+birds()+'/72'
+ $('calendarOpen').classList.toggle('waiting',waiting()>0)
+ const n=played()
+ $('roundLine').hidden=!n
+ if(n)$('roundLine').firstElementChild!.textContent='Raundas: '+n+' duob. · '+signed(delta())
+}
+$('newRound').onclick=()=>{newRound(club);pick(1);menuLines()}
+clubPicker.onchange=()=>void travel(clubPicker.value as ClubId)
+// Draws the course again after another club or hole is put in place.
+async function rebuild(change:()=>void|Promise<void>){
+ loading=true
+ $('loading').hidden=false
+ await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
+ try{
+   await change()
+   const renderer=view.renderer
+   view.dispose()
+   view=await world(canvas,renderer)
+   view.warm()
+ }catch(error){failed(error);return false}
+ loading=false
+ $('loading').hidden=true
+ last=lastFrame=performance.now()
+ return true
+}
+async function travel(to:ClubId,n=1){
+ if(loading||to===club)return !loading
+ $('loading').textContent=clubOf(to).name+'…'
+ let data
+ loading=true;$('loading').hidden=false
+ try{data=await read(to)}catch(error){
+   // Stay at the club that is already here when the network is away.
+   console.error(error)
+   $('loading').textContent='Nepavyko įkelti aikštės. Patikrink ryšį ir bandyk dar kartą.'
+   await new Promise(resolve=>setTimeout(resolve,2600))
+   loading=false;$('loading').hidden=true;clubPicker.value=club
+   return false
+ }
+ if(!await rebuild(()=>{visit(data);activate(n)}))return false
+ club=to;clubPicker.value=to
+ chart.replaceChildren()
+ remember({club});pick(n)
+ menu=true;game=new Round(select('tee').value as Tee)
+ decorate();menuLines();refresh()
+ return true
+}
+// The gifts already earned and the bird of this hole.
+function decorate(){
+ view.gifts(save.settings.gifts?birds():0)
+ view.plumage(birdOf(club,hole.n).look)
+}
+$('gifts').addEventListener('change',()=>{decorate();dirty=true})
+const calendar=createCalendar({
+ par:(id,n)=>id===club?cards[n-1].par:save.plays.find(p=>p.club===id&&p.hole===n)?.par,
+ sound:name=>sound(name),
+ closed(){menuLines();decorate();dirty=true},
+ async play(id,n){
+   if(!await travel(id,n))return
+   pick(n);start()
+ }
+})
+$('calendarOpen').onclick=()=>calendar.open(club)
+$('historyOpen').onclick=()=>{results($('historyList'),club);dialog('historyBox').showModal()}
+$('historyClose').onclick=()=>dialog('historyBox').close()
 // The whole course on one map; tapping a flag picks that hole.
 const chart=$('chart')
 function openChart(){
+ $('chartName').textContent=clubOf(club).name
  if(!chart.childElementCount){
    const {xs,zs}={xs:course.holes.flatMap(h=>h.route.map(p=>p[0])),zs:course.holes.flatMap(h=>h.route.map(p=>p[1]))}
    const left=Math.min(...xs)-45,top=Math.min(...zs)-45,width=Math.max(...xs)+45-left,height=Math.max(...zs)+45-top
@@ -60,7 +145,7 @@ function openChart(){
      button.textContent=String(h.n)
      button.setAttribute('aria-label',h.n+' duobutė, par '+par+', '+white+' m')
      button.style.left=100*(spot[0]-left)/width+'%';button.style.top=100*(spot[1]-top)/height+'%'
-     button.onclick=()=>{picker.value=String(h.n);teeLabels();mark()}
+     button.onclick=()=>{pick(h.n);mark()}
      chart.append(button)
    }
  }
@@ -74,11 +159,11 @@ function mark(){
 }
 $('chartOpen').onclick=openChart
 $('chartClose').onclick=()=>dialog('chartBox').close()
-$('chartPlay').onclick=()=>{dialog('chartBox').close();scores.clear();start()}
+$('chartPlay').onclick=()=>{dialog('chartBox').close();start()}
 let intro=0,reactionTime=0
 let reaction:'Celebrate'|'Sad'|undefined
 let previousDistance=0
-let game=new Round('yellow'),menu=true,map=false,hold=0,dirty=true
+let game:Round,menu=true,map=false,hold=0,dirty=true
 let stage=0,timer=0,power=0,error=0,notice=0
 const dragMode=()=>select('mode').value==='drag'
 const number=(n:number)=>n.toFixed(1).replace('.',',')
@@ -103,7 +188,7 @@ function refresh(){
  $('overview').toggleAttribute('disabled',!!reaction||game.phase!=='aim')
  $('hole').textContent=String(hole.n)
  $('par').textContent='Par '+hole.par+' · SI '+hole.si
- $('strokes').textContent=String(game.strokes)+(scores.size?' · Σ '+signed(delta()):'')
+ $('strokes').textContent=String(game.strokes)+(played()?' · Σ '+signed(delta()):'')
  $('wind').textContent=number(game.speed)+' m/s'
  $('clubs').hidden=!!reaction||map||game.phase!=='aim'
  clubButtons.forEach((button,index)=>{
@@ -128,26 +213,18 @@ async function start(home=false,n=Number(picker.value)){
  dialog('settings').close();dialog('result').close()
  if(!home)music(unlock())
  if(n!==hole.n){
-   loading=true
-   $('loading').hidden=false
-   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
-   const renderer=view.renderer
-   view.dispose()
-   activate(n)
-   try{
-     view=await world(canvas,renderer)
-     view.warm()
-   }catch(error){failed(error);return}
-   loading=false
-   $('loading').hidden=true
-   last=lastFrame=performance.now()
+   $('loading').textContent=n+' duobutė…'
+   if(!await rebuild(()=>activate(n)))return
  }
-
+ // A finished round stays in the history and the next one starts clean.
+ if(!home&&(save.round.club!==club||played()===18))newRound(club)
+ if(home)menuLines()
  menu=home;game=new Round(select('tee').value as Tee)
  stage=hold=notice=0;map=false;pointer=null
  $('message').hidden=true
  reaction=undefined
  intro=menu?0:.001
+ decorate()
  if(!menu){sound('bells');view.start(game)}
  refresh()
 }
@@ -157,9 +234,10 @@ function skip(){
  message(dragMode()?'Tempk žemyn per aikštę':'Brauk į šoną ir taikykis',2.4)
  refresh()
 }
-$('play').onclick=()=>{scores.clear();start()}
-$('again').onclick=()=>{scores.delete(hole.n);start(false,hole.n)}
-$('next').onclick=()=>{picker.value=String(hole.n%18+1);teeLabels();start()}
+$('play').onclick=()=>start()
+$('again').onclick=()=>{pick(hole.n);start()}
+$('next').onclick=()=>{pick(hole.n%18+1);start()}
+$('openDoor').onclick=()=>{$('openDoor').hidden=true;$('peek').replaceChildren();calendar.open(club,hole.n)}
 $('home').onclick=$('back').onclick=()=>start(true)
 document.querySelectorAll('.settings').forEach(button=>button.addEventListener('click',()=>{
  hold=stage=0;pointer=null
@@ -284,13 +362,23 @@ function labels(){
 function result(){
  const n=game.strokes-hole.par
  $('rank').textContent=['Albatrosas','Erelis','Paukštelis','Par','Bogis','Dvigubas bogis','Trigubas bogis'][n+3]??(n<0?'Vienu smūgiu!':'+'+n)
- scores.set(hole.n,game.strokes)
- const end=hole.n===18
+ const before=door(club,hole.n)
+ record({club,hole:hole.n,tee:game.start,par:hole.par,strokes:game.strokes,at:Date.now()})
+ // The next start of the game continues at the following hole.
+ remember({hole:hole.n%18+1})
+ const now=door(club,hole.n),done=played()===18
  $('heading').textContent=hole.n+' duobutė · Par '+hole.par+' · '+game.strokes+' sm.'
- $('next').hidden=end
+ $('next').textContent=hole.n===18?'Nuo 1 duobutės':'Kita duobutė'
  $('again').textContent='Kartoti duobutę'
- $('total').textContent=(end?'Žaidimo pabaiga\n'+Array.from(scores,([n,v])=>n+' → '+v).join('   ·   ')+'\n':'')+
-   'Iš viso '+[...scores.values()].reduce((a,b)=>a+b,0)+' sm. ('+signed(delta())+' nuo par)'
+ const fresh=now.under>0&&now.under>now.shown
+ $('peek').innerHTML=fresh||!now.shown?peek(club,hole.n,fresh?now.under:-n):''
+ $('openDoor').hidden=!fresh
+ const lines=[]
+ if(before.best!==undefined&&game.strokes<before.best)lines.push('Naujas rekordas! Buvo '+before.best+' sm.')
+ else if(before.best!==undefined)lines.push('Rekordas '+Math.min(before.best,game.strokes)+' sm.')
+ lines.push((done?'Raundas baigtas: ':'Raundas: ')+played()+' duob. · '+Object.values(save.round.scores).reduce((a,b)=>a+b,0)+' sm. ('+signed(delta())+')')
+ if(!kept)lines.push('Naršyklė neleidžia išsaugoti istorijos.')
+ $('total').textContent=lines.join('\n')
  dialog('result').showModal()
 }
 dialog('result').oncancel=e=>e.preventDefault()
@@ -299,7 +387,7 @@ let preview:ReturnType<typeof predict>['path']|undefined
 function frame(now:number){
  requestAnimationFrame(frame)
  const dt=last?(now-last)/1000:0;last=now
- if(loading||dialog('settings').open||dialog('result').open)return
+ if(loading||['settings','result','calendar','historyBox','chartBox'].some(id=>dialog(id).open))return
  if(notice>0)notice-=dt
  $('message').hidden=notice<=0
  if(hold){game.aim+=dt*hold*.42;dirty=true}
@@ -355,14 +443,23 @@ function frame(now:number){
  }
 }
 addEventListener('resize',()=>dirty=true)
-world(canvas).then(scene=>{
- view=scene
+async function open(){
+ let data
+ try{data=await read(club)}catch(error){
+   if(club==='vilkes')throw error
+   clubPicker.value=club='vilkes';data=await read(club)
+ }
+ visit(data);activate(Number(picker.value));teeLabels();menuLines()
+ game=new Round(select('tee').value as Tee)
+ view=await world(canvas)
  view.warm()
+ decorate()
  loading=false
  refresh()
  frame(performance.now())
  $('loading').hidden=true
-}).catch(failed)
+}
+open().catch(failed)
 function failed(error:unknown){
  $('menu').hidden=true
  $('loading').textContent='Nepavyko įkelti 3D modelių. Atnaujinkite puslapį ir bandykite dar kartą.'

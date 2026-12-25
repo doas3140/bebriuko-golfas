@@ -25,10 +25,11 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npm run test:putting
+      - run: npm run test:history
+      - run: npm run test:chips
       - run: npm run test:holes
-      # One self-contained page, so it works under any address.
-      - run: node scripts/build.mjs zaidimas
-      - run: mkdir site && cp dist-local/zaidimas.html site/index.html
+      # The page and the courses of the four clubs beside it.
+      - run: node scripts/build.mjs svetaine
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

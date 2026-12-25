@@ -121,3 +121,45 @@ strong{font-size:26px;color:var(--gold)}
 #chart .active{background:#db283c;border-color:var(--gold);width:40px;height:40px;font-size:18px;z-index:1}
 #chartBox .credit{font-size:10px;opacity:.7;margin:0}
 #chartBox .actions button{width:auto;margin:0;font-size:15px;padding:0 18px}
+.choice{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;align-items:center}
+.choice select,.choice button{display:inline-flex;align-items:center;gap:7px;width:auto;min-width:0;height:auto;aspect-ratio:auto;margin:0;padding:7px 13px;border-radius:22px;
+ font-size:inherit;color:var(--gold);background:#073f36;border:1px solid #fff5}
+.choice select{padding-right:6px}
+.choice svg{width:1.15em;height:1.15em}
+#club{max-width:100%}
+#roundLine{margin:-.9em 0 1.2em;font-size:clamp(13px,.2em,20px)}
+#roundLine button{display:inline;width:auto;min-width:0;height:auto;aspect-ratio:auto;margin-left:10px;padding:4px 11px;font-size:.92em;background:#ffffff14;border-color:#fff5}
+#historyBox{width:min(96vw,560px);max-width:none;max-height:96dvh;padding:16px 12px;overflow:hidden}
+#historyBox[open]{display:flex;flex-direction:column}
+#historyBox h2{font-size:26px;margin:0 0 8px}
+#historyBox h3{font:bold 18px Georgia,serif;color:var(--gold);margin:14px 0 4px}
+#historyBox p{font-size:14px;margin:4px 0}
+#historyList{padding:0 4px}
+#historyList *{touch-action:pan-y}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{font-size:11px;opacity:.75;font-weight:600}
+td,th{padding:5px 3px;border-bottom:1px solid #fff2;text-align:center}
+td.wide{text-align:left}
+td.gold{color:var(--gold);font-weight:800}td.under{color:#ff8d86;font-weight:800}td.over{opacity:.75}
+#calendarOpen.waiting{background:linear-gradient(#f04449,#d82134);color:#fff9e5;animation:nudge 2.4s infinite}
+@keyframes nudge{0%,80%,100%{transform:none}84%,92%{transform:rotate(-3deg)}88%,96%{transform:rotate(3deg)}}
+@media(prefers-reduced-motion:reduce){#calendarOpen.waiting{animation:none}}
+#historyBox>button{flex:none;margin-top:10px}
+#historyList td{white-space:nowrap}
+#historyList td.wide{white-space:normal}
+#roundLine{display:inline-flex;align-items:center;padding:3px 4px 3px 13px;border-radius:20px;background:#073f36d9}
+@media(min-aspect-ratio: 94/100){
+ main{padding-left:5vw}
+ main section{width:44vw}
+ main .actions{width:88%;margin:auto}
+}
+@media(max-height:540px) and (orientation:landscape){
+ main p.choice{font-size:12px;gap:5px;margin:.7em 0 .8em}
+ .choice select,.choice button{padding:5px 10px;margin:0}
+ main #roundLine{margin:0 0 .7em;font-size:12px}
+ .brand{margin-bottom:0}
+ main h1{font-size:.86em}
+}
+@media(max-aspect-ratio: 94/100){
+ main #roundLine{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(5vh,var(--pad)) + clamp(46px,7.4vh,76px) + 9px);margin:0;white-space:nowrap}
+}

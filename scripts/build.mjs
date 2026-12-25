@@ -1,11 +1,14 @@
 import { build } from 'vite'
-import { readFileSync, readdirSync, renameSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
+import { copyFileSync, readFileSync, readdirSync, renameSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 mkdirSync('dist-local', {recursive:true})
-const pages = { modeliai: ['viewer.html','viewer/main.ts'], zaidimas: ['index.html','src/main.ts'] }
+// zaidimas is one file that works offline. svetaine is the website: the same
+// page with the courses of the clubs beside it, each loaded when it is played.
+const pages = { modeliai: ['viewer.html','viewer/main.ts'], zaidimas: ['index.html','src/main.ts'],
+  svetaine: ['index.html','src/main.ts'] }
 const mime = {svg:'image/svg+xml', png:'image/png', jpg:'image/jpeg', jpeg:'image/jpeg',
   webp:'image/webp', avif:'image/avif', gif:'image/gif', ico:'image/x-icon',
   woff2:'font/woff2', woff:'font/woff', glb:'model/gltf-binary'}
@@ -19,7 +22,7 @@ function inline(url) {
 }
 
 async function render(name) {
-  const [template, entry] = pages[name]
+  const [template, entry] = pages[name], web = name==='svetaine'
   const models = {}
   for (const file of readdirSync('public',{recursive:true})) {
     if (/^models\/.*\.glb$/i.test(file)) models['/'+file] = inline(file)
@@ -35,7 +38,7 @@ async function render(name) {
     .replace(/\b(src|href)=(["'])(.*?)\2/gi, (_,attr,q,url)=>attr+'='+q+inline(url)+q)
   const result = await build({
     configFile:false, envDir:false, logLevel:'warn',
-    define:{__MODELS__:JSON.stringify(models)},
+    define:{__MODELS__:JSON.stringify(models),__WEB__:String(web)},
     plugins:[{
       name:'offline-entry',
       resolveId(id){ if(id==='virtual:offline') return '\0offline' },
@@ -54,11 +57,15 @@ async function render(name) {
   }
   css=css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi,(_,q,url)=> 'url("'+inline(url)+'")')
   const escape = s=>s.replace(/<\/(script|style)/gi, match=>'<\\'+match.slice(1))
-  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:; font-src data:; media-src data: blob:"
+  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src "+(web?"'self' ":'')+"data: blob:; font-src data:; media-src data: blob:"
   html=html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">')
     .replace('</head>',()=>'<style>'+escape(css)+'</style></head>')
     .replace('</body>',()=>'<script>'+escape(js)+'</script></body>')
-  const target=resolve('dist-local',name+'.html')
+  if(web){
+    mkdirSync('site/aikstes',{recursive:true})
+    for(const file of readdirSync('src/course/data'))copyFileSync('src/course/data/'+file,'site/aikstes/'+file)
+  }
+  const target=web?resolve('site/index.html'):resolve('dist-local',name+'.html')
   const temp=target+'.'+process.pid+'.tmp'
   try {
     writeFileSync(temp,html)
@@ -67,7 +74,7 @@ async function render(name) {
   console.log(target)
 }
 
-for(const name of process.argv.length>2 ? process.argv.slice(2) : Object.keys(pages)){
+for(const name of process.argv.length>2 ? process.argv.slice(2) : ['modeliai','zaidimas']){
   try { await render(name) }
   catch(error){ console.error(name,error); process.exitCode=1 }
 }

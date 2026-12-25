@@ -1,34 +1,35 @@
 import {unzlibSync} from 'three/addons/libs/fflate.module.js'
-import data from './data/course.json'
-import layers from './data/layers.json'
 
-// The whole course in one frame: metres east (x) and south (z) of the
-// north-west corner. Relief and trees were measured by the national LiDAR
-// survey; outlines come from the club plans fitted to the orthophoto.
+// The whole course of one club in one frame: metres east (x) and south (z)
+// of the north-west corner. Relief and trees were measured by the national
+// LiDAR survey; outlines come from the orthophoto, relief and club plans.
+// load() puts another club in place; everything exported here follows.
 // See reference/duomenys/README.md for the sources and tools.
 export type XY=[number,number]
 export type Point={x:number,z:number}
 export type Area=XY[]
 export type HoleData={
- n:number,pin:XY,green:Area,tees:{white:XY,yellow:XY,red:XY},pads:Area[],route:XY[],length:number,
+ n:number,par:number,si:number,white:number,yellow:number,red:number,pin:XY,green:Area,tees:{white:XY,yellow:XY,red:XY},pads:Area[],route:XY[],length:number,
  marks:[number,number,number,number,number][],water:[number,number,number][],ob?:XY[]
 }
 export type Bridge={x:number,z:number,angle:number,length:number,width:number,y:number,kind:string}
-export const map=data as unknown as {
- size:XY,fairways:Area[],bunkers:Area[],streams:[number,number,number,number][][],
- ponds:{level:number,ring:Area}[],buildings:{h:number,ring:Area}[],bridges:Bridge[],holes:HoleData[]
+export type CourseData={
+ name:string,size:XY,fairways:Area[],bunkers:Area[],streams:[number,number,number,number][][],
+ ponds:{level:number,ring:Area}[],buildings:{h:number,ring:Area}[],bridges:Bridge[],holes:HoleData[],
+ layers:{base:number,cols:number,rows:number,heights:string,cover:string,count:number,trees:string}
 }
-export const [width,depth]=map.size
+export let map:CourseData,width=0,depth=0
 
 function bytes(text:string){
  const raw=atob(text),out=new Uint8Array(raw.length)
  for(let i=0;i<raw.length;i++)out[i]=raw.charCodeAt(i)
  return unzlibSync(out)
 }
-const {cols,rows}=layers
+let cols=0,rows=0
 // Heights every metre in centimetres, stored as the difference from the
 // plane through the three neighbours already read.
-export const heights=(()=>{
+export let heights:Float32Array
+function readHeights(layers:CourseData['layers']){
  const raw=bytes(layers.heights),n=cols*rows,z=new Int32Array(n),out=new Float32Array(n)
  for(let j=0,k=0;j<rows;j++)for(let i=0;i<cols;i++,k++){
    const v=raw[k]+raw[n+k]*256,d=v&1?-(v+1)/2:v/2
@@ -36,7 +37,7 @@ export const heights=(()=>{
    out[k]=layers.base+z[k]/100
  }
  return out
-})()
+}
 const spline=(a:number,b:number,c:number,d:number,t:number)=>b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
 export function elevation(x:number,z:number){
  x=Math.max(1,Math.min(cols-2.001,x));z=Math.max(1,Math.min(rows-2.001,z))
@@ -49,18 +50,19 @@ export function elevation(x:number,z:number){
 }
 // Ground cover: 0 meadow, 1 dry grass, 2 heather, 3 gravel, 10+ woods with
 // the distance in metres from their edge.
-const ground=bytes(layers.cover)
+let ground:Uint8Array
 export function cover(x:number,z:number){
  return x>=0&&z>=0&&x<width&&z<depth?ground[Math.floor(z)*width+Math.floor(x)]:0
 }
 // kind: 0 pine, 1 young conifer, 2 broadleaf, 3 large solitary tree.
 export type Tree=Point&{h:number,r:number,kind:number}
-export const forest:Tree[]=(()=>{
+export let forest:Tree[]=[]
+function readTrees(layers:CourseData['layers']){
  const raw=bytes(layers.trees),n=layers.count,out:Tree[]=[]
  const short=(k:number)=>(raw[k]+raw[k+1]*256)/10
  for(let i=0;i<n;i++)out.push({x:short(2*i),z:short(2*n+2*i),h:raw[4*n+i]/8,r:raw[5*n+i]/20,kind:raw[6*n+i]})
  return out
-})()
+}
 
 // Point-in-polygon with the edges of every ring sorted into 2 m strips.
 export type Shape={contains(x:number,z:number):boolean,left:number,right:number,top:number,bottom:number,ring:Area}
@@ -97,23 +99,22 @@ export function index<T>(items:T[],box:(item:T)=>[number,number,number,number]){
  return (x:number,z:number)=>cells.get((Math.floor(z/8)+512)*2048+Math.floor(x/8)+512)??none
 }
 const bounds=(s:Shape):[number,number,number,number]=>[s.left,s.top,s.right,s.bottom]
-export const greens=map.holes.map(h=>shape(h.green))
-const lawns=index([...map.fairways,...map.holes.flatMap(h=>h.pads)].map(shape),bounds)
+type Finder<T>=(x:number,z:number)=>T[]
+export let greens:Shape[]=[]
+let lawns:Finder<Shape>,greenAt:Finder<Shape>,houses:Finder<Shape&{h:number}>
 export const mown=(x:number,z:number)=>lawns(x,z).some(s=>s.contains(x,z))
-const greenAt=index(greens,bounds)
 export const putting=(x:number,z:number)=>greenAt(x,z).find(s=>s.contains(x,z))
-const houses=index(map.buildings.map(b=>({...shape(b.ring),h:b.h})),bounds)
 export const house=(x:number,z:number)=>houses(x,z).find(s=>s.contains(x,z))
 
 // ---- water. Distances are to the edge, negative in the water.
 type Reach={x:number,z:number,dx:number,dz:number,length2:number,level:number,fall:number,half:number,widen:number}
 const pad=14
-const reaches=index(map.streams.flatMap(points=>points.slice(1).map((b,i):Reach=>{
+let reaches:Finder<Reach>,lakes:Finder<Shape&{level:number}>
+const readStreams=()=>index(map.streams.flatMap(points=>points.slice(1).map((b,i):Reach=>{
  const a=points[i],dx=b[0]-a[0],dz=b[1]-a[1]
  return {x:a[0],z:a[1],dx,dz,length2:dx*dx+dz*dz,level:a[2],fall:b[2]-a[2],half:a[3],widen:b[3]-a[3]}
 })),r=>[Math.min(r.x,r.x+r.dx)-pad,Math.min(r.z,r.z+r.dz)-pad,Math.max(r.x,r.x+r.dx)+pad,Math.max(r.z,r.z+r.dz)+pad])
-const ponds=map.ponds.map(p=>({...shape(p.ring),level:p.level}))
-const lakes=index(ponds,p=>[p.left-pad,p.top-pad,p.right+pad,p.bottom+pad])
+const readPonds=()=>index(map.ponds.map(p=>({...shape(p.ring),level:p.level})),p=>[p.left-pad,p.top-pad,p.right+pad,p.bottom+pad])
 export function water(x:number,z:number){
  let best=Infinity,level=0
  for(const r of reaches(x,z)){
@@ -133,10 +134,21 @@ export function water(x:number,z:number){
  }
  return {shore:best,level}
 }
-const spans=map.bridges.map(b=>({...b,c:Math.cos(b.angle),s:Math.sin(b.angle)}))
+let spans:(Bridge&{c:number,s:number})[]=[]
 export function deck(x:number,z:number){
  for(const b of spans){
    const u=x-b.x,v=z-b.z
    if(Math.abs(u)<9&&Math.abs(v)<9&&Math.abs(b.c*u-b.s*v)<=b.width/2&&Math.abs(b.s*u+b.c*v)<=b.length/2)return b
  }
+}
+
+export function load(data:CourseData){
+ map=data;[width,depth]=data.size;({cols,rows}=data.layers)
+ heights=readHeights(data.layers);ground=bytes(data.layers.cover);forest=readTrees(data.layers)
+ greens=data.holes.map(h=>shape(h.green))
+ greenAt=index(greens,bounds)
+ lawns=index([...data.fairways,...data.holes.flatMap(h=>h.pads)].map(shape),bounds)
+ houses=index(data.buildings.map(b=>({...shape(b.ring),h:b.h})),bounds)
+ reaches=readStreams();lakes=readPonds()
+ spans=data.bridges.map(b=>({...b,c:Math.cos(b.angle),s:Math.sin(b.angle)}))
 }

@@ -1,0 +1,190 @@
+#calendar{
+ width:min(940px,100vw);height:min(960px,100dvh);max-width:none;max-height:none;padding:0;
+ background:#102e43;color:#fff9e5;overflow:hidden;border:0;box-shadow:0 12px 70px #00182199;
+ font:600 15px/1.3 system-ui,sans-serif
+}
+#calendar *,#calendar{touch-action:pan-y}
+#calendar button{
+ display:block;position:relative;margin:0;padding:0;min-width:44px;min-height:44px;width:auto;height:auto;
+ font:inherit;color:inherit;background:none;border:0;border-radius:12px;box-shadow:none
+}
+#calendar button:focus-visible{outline:3px solid #fff;outline-offset:2px;z-index:4}
+#calendar svg,.bird-peek svg{display:block;width:100%;height:auto;fill:none;stroke:none;stroke-width:0}
+#calendar img{width:100%;filter:none}
+#calendar h2,#calendar .story b{font:bold clamp(20px,5.8vw,33px)/1.08 Georgia,serif;color:var(--gold);margin:0;letter-spacing:-.035em}
+#calendar p{font-size:16px;margin:12px auto}
+#calendar .book,#calendar .veil{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+#calendar .book{display:flex;flex-direction:column}
+#calendar header{
+ background:linear-gradient(140deg,#104941,#072e32);padding:max(5px,env(safe-area-inset-top)) 10px 9px;
+ font-size:12px;color:var(--gold);box-shadow:0 4px 16px #011b2c55;z-index:2
+}
+#calendar .heading,#calendar nav,#calendar .parcels{display:flex;align-items:center;justify-content:center;gap:6px;max-width:680px;margin:auto}
+#calendar .heading{justify-content:space-between}
+#calendar .heading b{background:#001f2394;padding:6px 9px;border-radius:20px;white-space:nowrap;font-size:14px}
+#calendar .dismiss{font:30px/1 system-ui;border-radius:50%;color:#fff9e5}
+#calendar nav{gap:4px;align-items:stretch;margin-top:5px}
+#calendar nav button{flex:1;background:#ffffff0d;border:1px solid #ffffff24;font-size:clamp(11px,3vw,15px);color:#fff9e5;padding:4px 0}
+#calendar nav button:nth-child(2){flex:1.55}
+#calendar nav span{display:block;font-size:12px;color:var(--gold)}
+#calendar nav [aria-pressed=true]{background:#ae2637;border-color:#ffc780;box-shadow:inset 0 2px #fff3}
+#calendar .parcels{margin:6px auto 4px;font-size:22px;justify-content:space-around}
+#calendar .parcels small{display:block;font-size:11px}
+#calendar .ribbon{background:#001d25;max-width:680px;height:6px;margin:0 auto 4px;border-radius:5px;overflow:hidden}
+#calendar .ribbon i{display:block;background:linear-gradient(90deg,#ff953b,#ffe584);height:100%;transform-origin:left}
+#calendar .scene{
+ --sky:#24616b;--wood:#8b4236;position:relative;isolation:isolate;overflow:hidden;flex:1 0 auto;
+ background:radial-gradient(ellipse at 50% 20%,var(--sky),#122c47 80%);padding:0 3% max(25px,var(--pad))
+}
+#calendar .europos{--sky:#4379a1;--wood:#39656a}
+#calendar .vgolf{--sky:#915573;--wood:#904033}
+#calendar .klaipeda{--sky:#3686a1;--wood:#38517a}
+#calendar .sky{margin:auto;max-height:136px}
+#calendar .house{
+ position:relative;display:grid;grid-template-columns:repeat(6,1fr);gap:10px 6px;padding:26px 8px 10px;
+ background:repeating-linear-gradient(#33181b24 0 3px,#ffdaa817 3px 5px,transparent 5px 25px),var(--wood);
+ border:5px solid #502e2d;border-radius:12px;box-shadow:inset 0 18px 22px #24142073,0 6px #bde0ef,0 13px #fff
+}
+#calendar .house:before,#calendar .house:after{content:"";position:absolute;left:-3%;width:106%;pointer-events:none}
+#calendar .house:before{
+ top:-14px;height:26px;background:radial-gradient(ellipse at 50% 0,#fff 60%,transparent 63%) 0 8px/47px 16px repeat-x,
+ linear-gradient(#fff,#e3f7ff) top/100% 14px no-repeat;border-radius:18px
+}
+#calendar .house:after{
+ top:4px;height:18px;background:radial-gradient(circle,#fffbd3 2px,#ffbb4f 3px,transparent 5px) 0 0/48px 16px,
+ radial-gradient(circle,#fff 1px,#ff6872 3px,transparent 5px) 24px 0/48px 16px
+}
+#calendar .lit .house{box-shadow:inset 0 0 70px #ffd058,0 0 28px #ffda78,0 8px #fff}
+#calendar .lit .nest{box-shadow:0 0 14px #ffe183}
+#calendar .lit .house:after{
+ background:radial-gradient(circle,#fff 2px,#ffdb75 4px,#ffa52f70 7px,transparent 11px) 0 0/24px 18px
+}
+#calendar .complete{background:radial-gradient(ellipse at top,#f3bf52,transparent 60%),linear-gradient(125deg,#19616c,#842951)}
+#calendar .snow{
+ position:absolute;inset:-160px 0 0;pointer-events:none;
+ background:radial-gradient(circle,#fff 1px,transparent 2px) 0 0/91px 80px,
+ radial-gradient(circle,#fffd 1.5px,transparent 2.5px) 17px 24px/123px 160px;
+ animation:cal-snow 9s linear infinite
+}
+@keyframes cal-snow{to{transform:translateY(160px)}}
+
+/* The same little hinged door also fits inside the score dialog. */
+.bird-peek{display:flex;align-items:center;justify-content:center;gap:14px;margin:12px auto;font:600 14px/1.35 system-ui;color:var(--gold)}
+.bird-peek .nest{flex:0 0 60px;height:70px;font-size:17px}
+#calendar .window{display:flex;align-items:center;flex-direction:column;justify-content:flex-start;width:100%;font-size:clamp(17px,3vw,25px)}
+:is(#calendar,.bird-peek) .nest{
+ display:block;position:relative;background:#10182b;border:4px solid #ffdfac;box-shadow:0 3px 0 2px #4e2829,0 7px 8px #311b295c;
+ border-radius:38% 38% 9% 9% / 25% 25% 7% 7%;perspective:430px
+}
+#calendar .window .nest{height:clamp(85px,12dvh,123px);margin:4px auto 8px}
+:is(#calendar,.bird-peek) .leaf{
+ display:flex;flex-direction:column;align-items:center;justify-content:center;position:absolute;inset:0;border-radius:inherit;
+ transform-origin:left;background:repeating-linear-gradient(90deg,transparent 0 18%,#15182b33 18% 20%),var(--paint);
+ box-shadow:inset 0 0 0 2px #fff3,inset 0 -7px #130d2936;backface-visibility:hidden
+}
+:is(#calendar,.bird-peek) .motif1{background:repeating-linear-gradient(45deg,#ffffff10 0 5px,transparent 5px 14px),var(--paint)}
+:is(#calendar,.bird-peek) .motif2{background:radial-gradient(circle,#fff2 1px,transparent 2px) 0 0/13px 13px,var(--paint)}
+:is(#calendar,.bird-peek) .leaf:after{
+ content:"";position:absolute;right:5%;top:61%;width:10%;aspect-ratio:1;border-radius:50%;
+ background:#ffca54;box-shadow:inset 1px 2px #fff4bc,0 2px #602a1e
+}
+:is(#calendar,.bird-peek) .leaf i{position:absolute;top:3%;font:normal .78em/1.2 Georgia;color:#ffdf92}
+:is(#calendar,.bird-peek) .leaf i:empty{border:.25em dotted #65b76a;border-radius:50%;width:1.2em;height:1.2em;background:#164932}
+:is(#calendar,.bird-peek) .leaf b{
+ font:bold 1.35em/1 Georgia;color:#fff9e5;text-shadow:0 2px 2px #21132a;margin-top:12%
+}
+#calendar .caption{font-size:clamp(11px,1.6vw,14px);line-height:1.15;text-shadow:0 1px 3px #241524;overflow-wrap:anywhere}
+#calendar .caption:not(:empty){background:#21152488;border-radius:8px;padding:3px 5px}
+#calendar .found .leaf{transform:rotateY(-106deg);backface-visibility:visible;color:transparent}
+#calendar .found .leaf>*,#calendar .found .leaf:after{visibility:hidden}
+#calendar .found .nest{background:radial-gradient(ellipse at bottom,#ffeb9c,#d88646 72%,#914231)}
+#calendar .found svg{position:absolute;height:106%;bottom:0}
+#calendar .nest small{position:absolute;bottom:-3px;left:-6px;background:#13393a;border:1px solid var(--gold);font-size:13px;border-radius:12px;padding:1px 5px}
+#calendar .nest.gilded{border-color:#ffcf32;box-shadow:0 0 0 2px #fffdda,0 0 15px #ffd33b;background:radial-gradient(#613d78,#291c44)}
+:is(#calendar,.bird-peek) .ajar .leaf{transform:rotateY(-56deg)}
+:is(#calendar,.bird-peek) i.bird-blink{position:absolute;right:2%;top:37%;width:36%;color:white;white-space:nowrap;font:normal .52em/1 system-ui}
+.bird-blink{animation:cal-blink 3.2s infinite;transform-origin:center;transform-box:fill-box}
+@keyframes cal-blink{0%,44%,50%,100%{transform:scaleY(1)}47%{transform:scaleY(.06)}}
+:is(#calendar .ready,.bird-peek .ready) .leaf{animation:cal-rattle 2s infinite;box-shadow:0 0 19px 4px #ffdc65,inset 0 0 10px #ffc342}
+:is(#calendar,.bird-peek) .ready .leaf:before{content:"🎀";position:absolute;top:-18%;font-size:1.1em}
+:is(#calendar,.bird-peek) .ready .leaf i{
+ inset:0;border:0;border-radius:inherit;width:100%;height:100%;font-size:0;
+ background:linear-gradient(90deg,transparent 42%,#ffd477 42% 58%,transparent 58%),
+ linear-gradient(transparent 46%,#ffcc61 46% 61%,transparent 61%)
+}
+:is(#calendar,.bird-peek) .ready .leaf b{
+ position:relative;background:#a72234;border:2px solid #ffdf97;border-radius:50%;line-height:1.35;
+ width:1.5em;margin-top:8%
+}
+:is(#calendar,.bird-peek) .gleam{position:absolute;bottom:-8%;left:0;width:100%;color:#fff79a;animation:cal-glint 1s infinite alternate}
+#calendar .ready .caption{color:var(--gold)}
+@keyframes cal-glint{to{transform:scale(1.17);opacity:.5}}
+@keyframes cal-rattle{0%,20%,100%{transform:none}5%,15%{transform:rotate(-4deg)}10%{transform:rotate(4deg)}}
+
+#calendar .veil{display:flex;z-index:5;background:#041e2edb;padding:12px}
+#calendar .veil:focus{outline:none}
+#calendar article{
+ margin:auto;position:relative;width:min(370px,100%);background:linear-gradient(#155046,#072e2b);
+ border:1px solid #ffda7880;border-radius:26px;padding:22px 18px 24px;box-shadow:0 12px 36px #001b2380
+}
+#calendar article .dismiss{position:absolute;top:3px;right:3px}
+#calendar article small,#calendar .tip{color:var(--gold);font-size:14px}
+#calendar .portrait{
+ margin:12px auto;width:min(200px,32dvh);border-radius:50%;background:radial-gradient(#ffefbf,#f6be69);
+ box-shadow:0 0 0 4px #fff4
+}
+#calendar article h2{font-size:29px}
+#calendar .stats{border-radius:14px;background:#00191866;padding:10px;line-height:1.6;font-size:14px}
+#calendar .play{
+ background:linear-gradient(#f04449,#d82134);font-weight:800;font-size:17px;border:1px solid #ff8f80;
+ box-shadow:0 4px #941f2b;border-radius:30px;padding:0 20px;margin:17px auto 0;height:48px
+}
+#calendar .show{margin:auto;width:100%;display:grid;justify-items:center;gap:22px}
+#calendar .stage{position:relative;width:min(52vw,36dvh,228px);aspect-ratio:.86;font-size:clamp(32px,8vw,64px);animation:cal-in .43s both}
+#calendar .stage .nest{position:absolute;inset:0;animation:cal-knock .29s .47s 3}
+#calendar .stage .leaf{animation:cal-swing .48s 1.45s both}
+#calendar .visitor,#calendar .burst,#calendar .pop{position:absolute;inset:0;display:grid;place-items:center}
+#calendar .visitor{font-size:1.6em;animation:cal-visit .98s .44s both}
+#calendar .visitor img{width:70%}
+#calendar .ball{width:48%;aspect-ratio:1;background:radial-gradient(circle at 35% 20%,white 30%,#bbd9ec);border-radius:50%}
+#calendar .v0 .visitor{animation-name:cal-ball}
+#calendar .v3 .visitor{animation-name:cal-drift}
+#calendar .v4 .visitor{background:#10182b;border-radius:20%}
+#calendar .visitor .bird-blink{right:25%;width:50%}
+#calendar .burst{inset:-55%;background:radial-gradient(closest-side,#fff 20%,#ffc440aa,transparent);animation:cal-burst 1.45s 1.41s both}
+#calendar .pop{animation:cal-hop .94s 1.5s both}
+#calendar .story{max-width:340px;animation:cal-story .4s 2.24s both}
+#calendar .story b{display:block;margin-bottom:9px;font-size:31px}
+#calendar .prize{position:relative;margin:18px auto;font-size:84px;line-height:1.5}
+#calendar .prize span{display:block;animation:cal-hop .86s .46s both}
+#calendar .prize i{position:absolute;inset:0;font-style:normal;animation:cal-unwrap .65s both}
+#calendar .finale{background:radial-gradient(#ae6633,#632551);box-shadow:0 0 54px #ffdc7f99}
+#calendar .finale img{width:122px;margin:48px auto 0;display:block}
+#calendar .finale .prize span{position:absolute;top:-65px;width:100%}
+#calendar .flake{position:absolute;top:48%;left:50%;width:7px;height:12px;animation:cal-fly 1.42s 1.45s both}
+#calendar .prize .flake{animation-delay:.15s}
+@keyframes cal-in{from{transform:var(--from)}}
+@keyframes cal-knock{40%{transform:scale(1.09) rotate(-4deg)}70%{transform:rotate(3deg)}}
+@keyframes cal-swing{to{transform:rotateY(-122deg)}}
+@keyframes cal-visit{0%,100%{transform:translateY(35%) scale(.3);opacity:0}25%,80%{transform:none;opacity:1}}
+@keyframes cal-ball{0%{transform:translate(-130%,-70%);opacity:0}45%,80%{transform:none;opacity:1}100%{transform:scale(2);opacity:0}}
+@keyframes cal-drift{0%{transform:translate(50%,-90%) rotate(70deg);opacity:0}45%{transform:translate(-25%,-25%);opacity:1}100%{transform:translate(20%,35%) rotate(-40deg);opacity:0}}
+@keyframes cal-burst{0%{transform:scale(.1);opacity:0}28%{opacity:1}100%{transform:scale(1.3);opacity:0}}
+@keyframes cal-hop{0%{transform:scale(.2);opacity:0}48%{transform:translateY(-28%) scale(1.13) rotate(7deg);opacity:1}78%{transform:scale(1.08,.88)}}
+@keyframes cal-story{from{opacity:0;transform:translateY(15px)}}
+@keyframes cal-unwrap{65%{transform:rotate(12deg) scale(1.2)}100%{transform:scale(1.6);opacity:0}}
+@keyframes cal-fly{0%{opacity:0}12%{opacity:1}100%{transform:translateY(85px) rotate(var(--angle)) translateX(var(--reach)) rotate(460deg);opacity:0}}
+@media(max-width:680px){
+ #calendar{border-radius:0}
+ #calendar .house{grid-template-columns:repeat(3,1fr);row-gap:12px}
+ #calendar .window .nest{height:clamp(82px,24vw,118px)}
+ #calendar .window{font-size:clamp(18px,5.8vw,25px)}
+}
+@media(max-width:380px){
+ #calendar .heading{gap:2px}
+ #calendar nav button{font-size:11px}
+}
+@media(prefers-reduced-motion:reduce){
+ #calendar *,#calendar *:before,#calendar *:after,.bird-peek *{animation:none!important}
+ #calendar .prize i{display:none}
+}

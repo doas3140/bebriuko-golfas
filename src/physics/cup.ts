@@ -4,12 +4,18 @@ export const ballRadius=.055,cupRadius=.054*ballRadius/.021335
 // Local coordinates at the lip. The enlarged cup uses an effective gravity
 // calibrated for the game's slightly more generous centre entry speed.
 export const g=3
+// The flagstick, drawn as wide as the ball and cup are enlarged.
+export const stick=.024
 export class Cup {
  contact=false
  arc=0
  exit=false
+ struck=false
  y=ballRadius
- constructor(private tipping=false){}
+ // Still in the air after crossing the hole.
+ flying=false
+ // up: height of a hopping ball over the lip. flag: the stick is in.
+ constructor(private tipping=false,up=0,private flag=false){this.y+=up;this.flying=up>0}
  advance(p:Vector3,v:Vector3,dt:number){
    // Preserve the forgiving resting-overlap rule, visibly easing the
    // stationary ball over the lip before releasing it into free fall.
@@ -26,11 +32,29 @@ export class Cup {
    // the closest solid point is the edge, below it the vertical wall.
    const count=Math.ceil(dt*2400),h=dt/count
    for(let i=0;i<count;i++){
-     const energy=v.lengthSq()+2*g*this.y
+     const energy=v.lengthSq()+2*(this.flying?9.81:g)*this.y
      p.x+=v.x*h;p.z+=v.z*h
-     this.y+=h*(v.y-g*h/2);v.y-=g*h
-     const d=Math.hypot(p.x,p.z)
+     // Above the turf the ball falls as it does everywhere else.
+     const fall=this.flying&&this.y>ballRadius?9.81:g
+     this.y+=h*(v.y-fall*h/2);v.y-=fall*h
+     if(this.y<=ballRadius)this.flying=false
+     let d=Math.hypot(p.x,p.z)
+     if(this.flag&&d<ballRadius+stick){
+       // The stick gives way and takes nearly all of the speed.
+       const nx=d?p.x/d:-v.x,nz=d?p.z/d:-v.z,impact=-(v.x*nx+v.z*nz),push=ballRadius+stick-d
+       p.x+=nx*push;p.z+=nz*push;d=ballRadius+stick
+       if(impact>0){
+         // A firm chip drops; a ball hit far too hard springs back off it.
+         const back=1+Math.min(.5,.1+.04*impact)
+         v.x+=back*impact*nx;v.z+=back*impact*nz
+         const keep=1-Math.min(.72,.5*impact/Math.max(.001,Math.hypot(v.x,v.z)))
+         v.x*=keep;v.z*=keep
+         if(v.y>0)v.y*=.4
+         this.struck=true
+       }
+     }
      if(d>=cupRadius&&this.y>=0){
+       if(this.flying&&!this.contact){this.exit=true;return}
        if(this.y<=ballRadius&&v.y<=0){
          this.y=ballRadius;v.y=0
          v.clampLength(0,Math.sqrt(Math.max(0,energy-2*g*this.y)))

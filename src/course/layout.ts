@@ -1,6 +1,5 @@
 import * as course from './map'
 import {bunker} from './bunker'
-import card from './scorecard.json'
 import type {Point,XY,Area} from './map'
 
 export type {Point} from './map'
@@ -8,14 +7,13 @@ export type Tee='white'|'yellow'|'red'
 export type Surface='ferveis'|'rafas'|'greenas'|'bunkeris'|'viržiai'|'miškas'|'vanduo'|'tiltas'|'kelias'
 // top is the centre of the crown as a fraction of the height.
 export type Tree=course.Tree & {round:number,top:number,half:number,trunk:number}
-export type Card=typeof card.holes[number]
-export const cards:Card[]=card.holes
+export type Card=Pick<course.HoleData,'n'|'par'|'si'|'white'|'yellow'|'red'>
 export const woods=10 // first cover code of the forest
 
 // One hole as a window on the course. Its frame has the pin at the origin
 // and the back tee on the +z axis; one unit is a metre everywhere.
-export function layout(score:Card){
- const data=course.map.holes.find(h=>h.n===score.n)!
+export function layout(n:number){
+ const data=course.map.holes.find(h=>h.n===n)!,{par,si,white,yellow,red}=data,score:Card={n,par,si,white,yellow,red}
  const [px,pz]=data.pin,[tx,tz]=data.tees.white
  const reach=Math.hypot(tx-px,tz-pz),wx=(tx-px)/reach,wz=(tz-pz)/reach
  const turn=Math.atan2(wx,wz)

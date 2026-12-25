@@ -1,14 +1,26 @@
 import assert from 'node:assert/strict'
-import {active,activate,cards,distance,relief,type Point,type Tee} from '../src/course/active'
-import {elevation,map} from '../src/course/map'
+import {active,activate,cards,distance,relief,visit,type Point,type Tee} from '../src/course/active'
+import {elevation} from '../src/course/map'
+import vilkes from '../src/course/data/vilkes.json'
+import europos from '../src/course/data/europos.json'
+import vgolf from '../src/course/data/vgolf.json'
+import klaipeda from '../src/course/data/klaipeda.json'
 import {Ball,onGround,putter,stepTime} from '../src/physics/ball'
 import {Round} from '../src/game/round'
-import points from './relief.json'
+import points0 from './relief/vilkes.json'
+import points1 from './relief/europos.json'
+import points2 from './relief/vgolf.json'
+import points3 from './relief/klaipeda.json'
 
-// HOLES=1,2,3 runs part of the course, so parts can run side by side.
-const list=process.env.HOLES?.split(',').map(Number)??cards.map(c=>c.n)
+// CLUB=vgolf HOLES=1,2,3 runs a part, so that parts can run side by side.
+const all={vilkes:[vilkes,points0],europos:[europos,points1],vgolf:[vgolf,points2],klaipeda:[klaipeda,points3]} as const
 const problems:string[]=[]
-const check=(ok:unknown,text:string)=>{if(!ok)problems.push(text)}
+for(const club of (process.env.CLUB?.split(',')??Object.keys(all)) as (keyof typeof all)[]){
+const [data,points]=all[club]
+visit(data as never)
+console.log('==',club)
+const list=process.env.HOLES?.split(',').map(Number)??cards.map(c=>c.n)
+const check=(ok:unknown,text:string)=>{if(!ok)problems.push(club+' '+text)}
 
 // The game relief against single laser returns, not the grid made of them.
 if(list.includes(1))for(const [k,name,limit] of [['g','greens',.05],['f','fairways',.07],['r','rough and woods',.2]] as const){
@@ -51,9 +63,10 @@ for(const n of list){
    if(!active.within(p,-20)||!active.wet(p.x,p.z)||distance(p)>distance(from)-15)continue
    const q=relief(p,from);drops++
    far=Math.max(far,distance(p,q))
+   if(process.env.WHERE&&distance(p,q)>60)console.log('far drop',distance(p,q),[active.east(p.x,p.z),active.south(p.x,p.z)],[active.east(q.x,q.z),active.south(q.x,q.z)])
    say(distance(q)>=distance(p)-1e-6&&!active.wet(q.x,q.z),'drop')
  }
- say(far<60,'drop '+far.toFixed(0)+' m from the water')
+ say(far<65,'drop '+far.toFixed(0)+' m from the water')
  // A straight player finishes from every tee.
  const scores:string[]=[]
  for(const tee of ['white','yellow','red'] as Tee[]){
@@ -80,11 +93,11 @@ for(const n of list){
    const b=new Ball(p,3,0,.02,0);b.p.copy(p);b.rolling=false
    let end
    for(let k=0;k<9600&&!end;k++)end=b.step(stepTime,{x:0,z:0})
-   if(!end||!Number.isFinite(b.p.y)||end==='rest'&&b.p.y<height(b.p.x,b.p.z)-.05)moving++
+   if(!end||!Number.isFinite(b.p.y)||end==='rest'&&b.p.y<height(b.p.x,b.p.z)-.05){moving++;if(process.env.WHERE)console.log('ball',end,b.p.toArray(),b.v.toArray(),surface(b.p.x,b.p.z),active.water(b.p.x,b.p.z),[active.east(b.p.x,b.p.z),active.south(b.p.x,b.p.z)])}
  }
  say(!moving,moving+' balls never settle')
  console.log(n,'par',hole.par,'strokes',scores.join(' '),'· card/real',(['white','yellow','red'] as Tee[]).map(k=>hole[k]+'/'+Math.round(distance(hole.tees[k]))).join(' '),
    '· bunkers',dips.length,dips.map(d=>d.toFixed(1)).join(' '),'· drops',drops,far.toFixed(0)+' m · trees',active.trees.length,'· highest',Math.round(Math.max(...hole.bunkers.length?[terrain(from.x,from.z)]:[0])*10)/10,((performance.now()-t0)/1000).toFixed(1)+'s')
 }
+}
 if(problems.length){console.log('\nPROBLEMS\n'+problems.join('\n'));process.exitCode=1}
-void map

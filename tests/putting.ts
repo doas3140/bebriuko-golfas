@@ -4,8 +4,11 @@ import {greenStep,launch,stepTime as dt,onGround,putter} from '../src/physics/ba
 import {Cup,cupRadius as R,g} from '../src/physics/cup'
 import {predict,putt,readGreen} from '../src/game/putting'
 import {Round} from '../src/game/round'
-import {activate,cards,distance,surface} from '../src/course/active'
+import {activate,cards,distance,surface,visit} from '../src/course/active'
+import vilkes from '../src/course/data/vilkes.json'
 
+visit(vilkes as never)
+activate(1)
 function plane(grade:number,initial={speed:1.83,skid:0}){
  const n=new Vector3(-grade,1,0).normalize()
  const v=new Vector3(1,grade,0).setLength(initial.speed)

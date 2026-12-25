@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "test:holes": "bash -o pipefail -c 'rolldown tests/holes.ts --platform node -f esm -e three | node --input-type=module'",
+    "test:history": "bash -o pipefail -c 'rolldown tests/history.ts --platform node -f esm -d .tmp-test && node .tmp-test/history.js; e=$?; rm -rf .tmp-test; exit $e'",
+    "test:chips": "bash -o pipefail -c 'rolldown tests/chips.ts --platform node -f esm -e three | node --input-type=module'",
     "test:putting": "bash -o pipefail -c 'rolldown tests/putting.ts --platform node -f esm -e three | node --input-type=module'",
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",

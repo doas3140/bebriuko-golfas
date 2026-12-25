@@ -1,30 +1,34 @@
 import * as T from 'three'
 import {height} from '../course/active'
+import type {Look} from '../ui/birds'
 
-// A robin in a Santa hat, the reward for a birdie. It faces +z and its feet
+// A small bird in a Santa hat, the reward for a birdie, in the colours of the
+// bird that lives behind this hole's calendar door. It faces +z and its feet
 // are at the origin. Units are metres at the scale used beside the cup.
 export function bird(scene:T.Scene){
  const root=new T.Group(),body=new T.Group(),head=new T.Group()
  const ball=new T.SphereGeometry(1,14,10),cone=new T.ConeGeometry(1,1,10)
  const materials=new Map<number,T.Material>()
- function part(parent:T.Object3D,shape:T.BufferGeometry,color:number,[x,y,z]:number[],[a,b,c]:number[]){
-   if(!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.85}))
-   const mesh=new T.Mesh(shape,materials.get(color))
+ const painted=new Map<string,T.MeshStandardMaterial>()
+ function part(parent:T.Object3D,shape:T.BufferGeometry,color:number|string,[x,y,z]:number[],[a,b,c]:number[]){
+   if(typeof color==='string'&&!painted.has(color))painted.set(color,new T.MeshStandardMaterial({roughness:.85}))
+   if(typeof color==='number'&&!materials.has(color))materials.set(color,new T.MeshStandardMaterial({color,roughness:.85}))
+   const mesh=new T.Mesh(shape,typeof color==='string'?painted.get(color):materials.get(color))
    mesh.position.set(x,y,z);mesh.scale.set(a,b,c);mesh.castShadow=true
    parent.add(mesh)
    return mesh
  }
- const brown=0x8a6243,red=0xe9552b,cream=0xfff1da,hat=0xd9212f,black=0x20141a,gold=0xf2a32c
- part(body,ball,brown,[0,.062,0],[.045,.046,.055])
- part(body,ball,cream,[0,.052,.012],[.037,.036,.05])
- part(body,ball,red,[0,.071,.025],[.037,.034,.036])
- part(body,ball,brown,[0,.073,-.07],[.018,.007,.042]).rotation.x=.45
+ const cream=0xfff1da,hat=0xd9212f,black=0x20141a
+ part(body,ball,'back',[0,.062,0],[.045,.046,.055])
+ part(body,ball,'belly',[0,.052,.012],[.037,.036,.05])
+ part(body,ball,'breast',[0,.071,.025],[.037,.034,.036])
+ part(body,ball,'tail',[0,.073,-.07],[.018,.007,.042]).rotation.x=.45
  const legs=new T.Group()
- for(const i of [-1,1])part(legs,ball,gold,[i*.018,.011,.012],[.006,.014,.013])
+ for(const i of [-1,1])part(legs,ball,'legs',[i*.018,.011,.012],[.006,.014,.013])
  head.position.set(0,.113,.018)
- part(head,ball,brown,[0,0,0],[.036,.034,.035])
- part(head,ball,red,[0,-.007,.013],[.029,.024,.026])
- part(head,cone,gold,[0,-.003,.045],[.009,.025,.009]).rotation.x=Math.PI/2
+ part(head,ball,'head',[0,0,0],[.036,.034,.035])
+ part(head,ball,'cheek',[0,-.007,.013],[.029,.024,.026])
+ part(head,cone,'beak',[0,-.003,.045],[.009,.025,.009]).rotation.x=Math.PI/2
  for(const i of [-1,1]){
    part(head,ball,black,[i*.018,.008,.03],[.0065,.0075,.005])
    part(head,ball,0xffffff,[i*.0165,.011,.0345],[.002,.002,.002])
@@ -35,7 +39,7 @@ export function bird(scene:T.Scene){
  const wings=[-1,1].map(side=>{
    const wing=new T.Group()
    wing.position.set(side*.038,.077,-.004)
-   part(wing,ball,brown,[side*.03,0,-.01],[.038,.006,.026])
+   part(wing,ball,'wing',[side*.03,0,-.01],[.038,.006,.026])
    body.add(wing)
    return wing
  })
@@ -81,6 +85,9 @@ export function bird(scene:T.Scene){
    body.scale.setScalar(1);head.rotation.set(0,0,0)
    pose(1,t)
  }
+ function plumage(look:Look){
+   for(const [name,material] of painted)material.color.set(look[name as 'back'])
+ }
  root.visible=false
- return {hatch,circle,hide(){root.visible=false}}
+ return {plumage,hatch,circle,hide(){root.visible=false}}
 }

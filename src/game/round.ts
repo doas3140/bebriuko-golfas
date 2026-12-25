@@ -16,7 +16,7 @@ export class Round{
  phase:'aim'|'swing'|'follow'|'splash'|'drop'|'finished'='aim'
  shotTime=0
  get impact(){return (this.club===putter?17:22)/30}
- get birdie(){return this.strokes===hole.par-1}
+ get birdie(){return this.strokes<hole.par}
  get finish(){return (this.club===putter?1.2:1.6)+.18}
  // The camera leaves shortly after contact, while the golfer completes
  // the follow-through.

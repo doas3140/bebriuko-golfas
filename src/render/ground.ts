@@ -13,8 +13,9 @@ export function trace(c:CanvasRenderingContext2D,ring:Area,closed=true){
 }
 // The whole course from above, one pixel per metre with relief shading. It
 // colours the far ground in 3D and is the map in the menu.
-const pictures:HTMLCanvasElement[]=[]
+let pictures:HTMLCanvasElement[]=[],drawn:typeof course|undefined
 export function overview(relief:boolean){
+ if(drawn!==course){pictures=[];drawn=course}
  if(pictures[+relief])return pictures[+relief]
  const canvas=pictures[+relief]=document.createElement('canvas')
  canvas.width=width;canvas.height=depth

@@ -6,7 +6,7 @@ export function unlock(){
  if(context.state==='suspended')void context.resume()
  return context
 }
-export function sound(event:'hit'|'cup'|'bells'|'bird'){
+export function sound(event:'hit'|'cup'|'bells'|'bird'|'open'|'fanfare'){
  const ctx=context
  if(!ctx||!document.querySelector<HTMLInputElement>('#audio')!.checked)return
  function ping(freq:number,duration:number,volume:number,delay=0){
@@ -25,5 +25,8 @@ export function sound(event:'hit'|'cup'|'bells'|'bird'){
    gain.gain.setValueAtTime(.0001,t);gain.gain.exponentialRampToValueAtTime(.09,t+.02);gain.gain.exponentialRampToValueAtTime(.0001,t+.13)
    osc.connect(gain);gain.connect(ctx.destination);osc.start(t);osc.stop(t+.14)
  }
+ // Three knocks on the door, a creak and then a small carol of bells.
+ if(event==='open')for(const t of [0,.28,.56]){ping(150,.11,.4,t);ping(310,.05,.16,t)}
+ if(event==='fanfare')[523,659,784,1047,988,1047,1319].forEach((f,i)=>{for(const [k,v] of [[1,.13],[2.76,.035],[5.4,.012]])ping(f*k,.55,v,i*.13)})
  if(event==='bells')for(let i=0;i<9;i++)for(const f of [2870,3913,5528])ping(f+Math.random()*180,.16,.017,Math.random()*.32)
 }

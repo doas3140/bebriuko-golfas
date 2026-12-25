@@ -1,4 +1,4 @@
-import {Cup,ballRadius,cupRadius} from './cup'
+import {Cup,ballRadius,cupRadius,stick} from './cup'
 import {Vector3} from 'three'
 import {distance,height,hole,surface,near,water,wet,deep,lost,out,house,pit,type Point,type Surface} from '../course/active'
 
@@ -70,7 +70,8 @@ export class Ball {
    const club=clubs[index],s=surface(start.x,start.z)
    const angle=aim+error*.09,tilt=error*.27
    this.rolling=index===putter
-   this.flagIn=!this.rolling
+   // The flag is taken out only for a putt on the green.
+   this.flagIn=!this.rolling||s!=='greenas'
    const startRoll=this.rolling&&s==='greenas'?launch(club.carry*power**2):undefined
    this.skid=startRoll?.skid??0
    const speed=this.rolling?(startRoll?.speed??Math.sqrt(2*greenDrag*club.carry)*power):
@@ -147,27 +148,34 @@ export class Ball {
    this.v.addScaledVector(downhill,dt)
    this.v.setLength(Math.max(0,this.v.length()-drag*dt))
  }
- private enter(x:number,z:number,grounded:boolean){
+ // Hands the ball to the cup where it crosses the lip, rolling or hopping.
+ private enter(x:number,y:number,z:number){
    const {p,v}=this
    if(!this.openCup||Math.min(Math.abs(x),Math.abs(p.x))>cupRadius&&x*p.x>0)return
-   const dx=p.x-x,dz=p.z-z
-   const t=Math.max(0,Math.min(1,-(x*dx+z*dz)/(dx*dx+dz*dz||1)))
+   const dx=p.x-x,dz=p.z-z,length2=dx*dx+dz*dz||1
+   const t=Math.max(0,Math.min(1,-(x*dx+z*dz)/length2))
    const closest=Math.hypot(x+t*dx,z+t*dz)
-   if(this.flagIn&&closest<=ballRadius+.026&&p.y<2.92){
+   if(closest>=cupRadius)return
+   const lip=Math.max(0,t-Math.sqrt((cupRadius**2-closest**2)/length2))
+   const up=y+(p.y-y)*lip-radius
+   if(up<.5){
+     p.set(x+lip*dx,p.y,z+lip*dz)
+     this.cupMotion=new Cup(false,this.rolling||up<.002?0:up,this.flagIn)
+     this.skid=0
+     if(this.rolling||up<.002)v.y=0
+     return true
+   }
+   if(this.flagIn&&closest<=ballRadius+stick&&up<2.9){
      this.flagIn=false
      v.multiplyScalar(.24);this.omega.multiplyScalar(.24)
-   }
-   if(grounded&&closest<cupRadius){
-     this.cupMotion=new Cup()
-     this.skid=0
-     v.y=0
    }
  }
  step(dt:number,wind:Point){
    if(this.cupMotion&&!this.cupMotion.exit){
      const result=this.cupMotion.advance(this.p,this.v,dt)
      this.p.y=this.cupMotion.y+radius-ballRadius
-     this.rolling=true
+     this.rolling=!this.cupMotion.flying
+     if(this.cupMotion.struck)this.omega.setScalar(0)
      return result
    }
    const travel=this.v.length()*dt
@@ -183,7 +191,7 @@ export class Ball {
  }
  private advance(dt:number,wind:Point){
    const {p,v}=this
-   const {x,z}=p
+   const {x,y,z}=p
    const floor=height(p.x,p.z)+radius
    const before=v.clone()
    if(this.rolling){
@@ -212,6 +220,8 @@ export class Ball {
    if(wall&&p.y<height(p.x,p.z)+wall.h){
      p.x=x;p.z=z
      v.x*=-.35;v.z*=-.35
+     // Lying against the wall on a slope.
+     if(this.rolling&&v.lengthSq()<.01){v.setScalar(0);p.y=height(x,z)+radius;return 'rest'}
    }
    this.cooldown-=dt
    if(this.cooldown<=0){
@@ -227,6 +237,8 @@ export class Ball {
        break
      }
    }
+   // There is no turf over the hole to bounce on.
+   if(this.enter(x,y,z))return
    const nextFloor=height(p.x,p.z)+radius
    if(this.rolling&&p.y>nextFloor+.001&&pit(p.x,p.z)?.contains(p.x,p.z)){
      this.rolling=false
@@ -236,6 +248,5 @@ export class Ball {
      p.y=nextFloor
      if(!this.rolling)this.bounce(normal(p),surface(p.x,p.z))
    }
-   this.enter(x,z,this.rolling||p.y<=nextFloor)
  }
 }
