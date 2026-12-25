@@ -1,0 +1,21 @@
+{
+  "name": "bebriuko-kaledinis-zaidimas",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "test:holes": "bash -o pipefail -c 'rolldown tests/holes.ts --platform node -f esm -e three | node --input-type=module'",
+    "test:putting": "bash -o pipefail -c 'rolldown tests/putting.ts --platform node -f esm -e three | node --input-type=module'",
+    "dev": "vite --host",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.188.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}

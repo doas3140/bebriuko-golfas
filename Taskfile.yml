@@ -1,0 +1,89 @@
+version: '3'
+
+env:
+  BROWSER: '{{.BROWSER | default "google-chrome"}}'
+
+tasks:
+  default:
+    desc: Parodyti užduočių sąrašą
+    silent: true
+    cmds:
+      - task --list
+
+  surinkti:
+    desc: Surinkti žaidimą ir modelių peržiūrą į dist-local
+    cmds:
+      - node scripts/build.mjs
+
+  zaidimas:
+    desc: Paleisti žaidimą su Vite serveriu (pasiekiamas ir telefonu tame pačiame tinkle)
+    silent: true
+    cmds:
+      - |
+        ip=$(ip -4 route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')
+        echo "Telefone (tame pačiame Wi-Fi) atidaryk: http://${ip:-KOMPIUTERIO-IP}:5188/"
+        echo "Sustabdyti: Ctrl+C"
+      - npx vite --host --port 5188 --strictPort --open
+
+  zaidimas-failas:
+    desc: Surinkti ir atverti žaidimą kaip vieną failą, be serverio
+    cmds:
+      - node scripts/build.mjs zaidimas
+      - node scripts/open.mjs zaidimas
+
+  perziura:
+    internal: true
+    cmds:
+      - node scripts/build.mjs modeliai
+      - node scripts/open.mjs modeliai {{.MODEL}}
+
+  modeliai:
+    desc: Atverti 3D modelių peržiūrą
+    cmds:
+      - task: perziura
+        vars: {MODEL: ''}
+
+  bebriukas:
+    desc: Apžiūrėti Blender bebriuką
+    cmds:
+      - task: perziura
+        vars: {MODEL: beaver}
+
+  svingas:
+    desc: Apžiūrėti bebriuko svingą
+    cmds:
+      - task: perziura
+        vars: {MODEL: '"beaver&anim=Swing"'}
+
+  lazdos:
+    desc: Apžiūrėti golfo lazdas
+    cmds:
+      - task: perziura
+        vars: {MODEL: clubs}
+
+  aikste:
+    desc: Apžiūrėti aikštės objektus
+    cmds:
+      - task: perziura
+        vars: {MODEL: props}
+
+  bebriukas-laikinas:
+    desc: Apžiūrėti laikiną bebriuką iš kodo
+    cmds:
+      - task: perziura
+        vars: {MODEL: beaver-code}
+
+  paveikslai:
+    desc: Atverti esamus modelių peržiūros paveikslus
+    cmds:
+      - node scripts/open.mjs paveikslai
+
+  modeliai-kurti:
+    desc: Sukurti modelius su Blender
+    cmds:
+      - |
+        if [ -f blender/build_all.sh ]; then
+          bash blender/build_all.sh
+        else
+          echo "Modelių kūrimo scenarijaus blender/build_all.sh dar nėra."
+        fi

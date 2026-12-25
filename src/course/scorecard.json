@@ -1,0 +1,26 @@
+{
+  "course": "Wolf Golf Links (Vilkės golfo klubas), Druskininkai",
+  "source": "wolfgolf.lt scorecard 2026",
+  "units": "metres to centre of green",
+  "tees": ["white", "yellow", "red"],
+  "holes": [
+    {"n":1, "par":4,"si":9, "white":385,"yellow":350,"red":280},
+    {"n":2, "par":4,"si":7, "white":395,"yellow":360,"red":295},
+    {"n":3, "par":3,"si":13,"white":145,"yellow":125,"red":100},
+    {"n":4, "par":5,"si":1, "white":540,"yellow":510,"red":410},
+    {"n":5, "par":3,"si":17,"white":155,"yellow":140,"red":115},
+    {"n":6, "par":4,"si":5, "white":410,"yellow":380,"red":305},
+    {"n":7, "par":5,"si":11,"white":445,"yellow":415,"red":345},
+    {"n":8, "par":3,"si":15,"white":160,"yellow":145,"red":120},
+    {"n":9, "par":5,"si":3, "white":525,"yellow":500,"red":405},
+    {"n":10,"par":5,"si":6, "white":530,"yellow":490,"red":395},
+    {"n":11,"par":4,"si":10,"white":320,"yellow":305,"red":240},
+    {"n":12,"par":3,"si":12,"white":145,"yellow":120,"red":100},
+    {"n":13,"par":4,"si":14,"white":315,"yellow":310,"red":275},
+    {"n":14,"par":4,"si":8, "white":350,"yellow":340,"red":290},
+    {"n":15,"par":4,"si":2, "white":380,"yellow":350,"red":310},
+    {"n":16,"par":5,"si":4, "white":520,"yellow":485,"red":390},
+    {"n":17,"par":3,"si":18,"white":190,"yellow":165,"red":135},
+    {"n":18,"par":4,"si":16,"white":315,"yellow":285,"red":225}
+  ]
+}
