@@ -2,10 +2,11 @@ import * as T from 'three'
 import {hazards} from './hazards'
 import {bird} from './bird'
 import {gifts} from './gifts'
+import {happenings} from './happenings'
 import type {Look} from '../ui/birds'
 import {active,distance,height,surface,hole,random,pit as pitAt,type Surface} from '../course/active'
 import * as course from '../course/map'
-import {colors,meadow,overview} from './ground'
+import {bank,colors,meadow,overview} from './ground'
 import {forest} from './models'
 import {density,grass,grassMap,soften,turf,turfNoise} from './grass'
 import {assets,type Pose} from './assets'
@@ -148,12 +149,13 @@ function land(scene:T.Scene){
  const canvas=document.createElement('canvas')
  const w=canvas.width=width*density,h=canvas.height=depth*density
  const ctx=canvas.getContext('2d')!,im=ctx.createImageData(w,h)
- const kinds:Surface[]=new Array(w*h)
+ const kinds:Surface[]=new Array(w*h),dry=meadow()
  for(let j=0;j<h;j++)for(let i=0;i<w;i++)kinds[j*w+i]=surface(left+(i+.5)/density,top+(j+.5)/density)
  for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
    const x=left+(i+.5)/density,z=top+(j+.5)/density,s=kinds[k]
-   const color=s==='rafas'&&active.cover(x,z)===1?meadow:colors[s]
-   let light=1+(random()-.5)*(s==='viržiai'?.38:.038)
+   const shore=s==='viržiai'&&active.water(x,z).shore<2.5
+   const color=shore?bank:s==='rafas'&&active.cover(x,z)===1?dry:colors[s]
+   let light=1+(random()-.5)*(s==='viržiai'?.16:.038)
    if(s==='ferveis'&&Math.sin((z-x*.28)*.39)>0)light*=.935
    if(s==='greenas'&&[k-3,k+3,k-3*w,k+3*w].some(n=>kinds[n]!=='greenas'))light*=.87
    im.data[4*k]=(color>>16)*light;im.data[4*k+1]=((color>>8)&255)*light;im.data[4*k+2]=(color&255)*light;im.data[4*k+3]=255
@@ -301,7 +303,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
  grid.geometry.setAttribute('color',tints)
  scene.add(sun,sun.target,scenery,cup,stop,grid)
  const terrain=land(scene),woods=forest(scene)
- const spray=hazards(scene),robin=bird(scene)
+ const spray=hazards(scene),robin=bird(scene),animals=happenings(scene)
  const presents=gifts(scene,body.getObjectByName('head')!,sky.material)
  const chunks=[...terrain.chunks,...woods]
  const lawn=grass(terrain.map,terrain.mask)
@@ -379,7 +381,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    const {aim,club,phase,showingStroke:swing}=game
    const putting=club===putter
    const dropping=phase==='drop'||phase==='finished'
-   const following=phase==='splash'||phase==='follow'&&!swing||dropping
+   const following=phase==='splash'||phase==='event'||phase==='follow'&&!swing||dropping
    const p=menu?onGround(home):following?game.ball!.p:game.pos
    const at=following?game.pos:p
    const portrait=camera.aspect<.94
@@ -592,7 +594,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    renderer.renderLists.dispose()
    scene.clear()
  }
- return {renderer,dispose,start,draw,warm,pace,gifts:presents.set,plumage:(look:Look)=>robin.plumage(look),project(p:T.Vector3,overview:boolean){
+ return {renderer,animals,dir,dispose,start,draw,warm,pace,gifts:presents.set,plumage:(look:Look)=>robin.plumage(look),project(p:T.Vector3,overview:boolean){
    const v=p.clone().project(overview?mapCamera:camera)
    return {x:(1+v.x)*innerWidth/2,y:(1-v.y)*innerHeight/2,visible:v.z<1&&v.z> -1}
  }}

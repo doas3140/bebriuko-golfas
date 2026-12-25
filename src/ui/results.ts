@@ -31,7 +31,8 @@ export function results(box:HTMLElement,club:ClubId){
    [names[p.tee]],[p.strokes+' ('+signed(p.strokes-p.par)+')',tone(p.strokes-p.par)]]))
  const under=plays.filter(p=>p.strokes<p.par).length
  box.replaceChildren(
-   cell('p','Sužaista duobučių: '+plays.length+' · paukštelių ir geriau: '+under),
+   cell('p','Sužaista duobučių: '+plays.length+' · paukštelių ir geriau: '+under+
+     (save.longest?' · tolimiausias draiveris: '+save.longest.m+' m ('+clubs.find(c=>c.id===save.longest!.club)!.name+', '+save.longest.hole+' d.)':'')),
    cell('h3',clubs.find(c=>c.id===club)!.name),
    cell('p',known.length?'Geriausi smūgiai kartu: '+known.reduce((s,d)=>s+d.best!,0)+' ('+signed(known.reduce((s,d)=>s+d.best!-cards[d.hole-1].par,0))+') per '+known.length+' duob.':'Čia dar nežaista.'),
    best)

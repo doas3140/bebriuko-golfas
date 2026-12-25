@@ -61,13 +61,22 @@ async function render(name) {
   }
   css=css.replace(/url\(\s*(['"]?)([^'")]+)\1\s*\)/gi,(_,q,url)=> 'url("'+inline(url)+'")')
   const escape = s=>s.replace(/<\/(script|style)/gi, match=>'<\\'+match.slice(1))
-  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src "+(web?"'self' ":'')+"data: blob:; font-src data:; media-src data: blob:"
+  const policy = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src "+(web?"'self' ":'')+"data: blob:; manifest-src 'self'; connect-src "+(web?"'self' ":'')+"data: blob:; font-src data:; media-src data: blob:"
   html=html.replace('<head>', '<head><meta http-equiv="Content-Security-Policy" content="'+policy+'">')
     .replace('</head>',()=>'<style>'+escape(css)+'</style></head>')
     .replace('</body>',()=>'<script>'+escape(js)+'</script></body>')
   if(web){
+    // An icon for the home screen of a phone, and a preview for shared links.
+    const title='Bebriuko kalėdinis žaidimas',about='Kalėdinis golfas tikrose Lietuvos aikštėse: 4 klubai, 72 duobutės'
+    html=html.replace('</title>',()=>'</title><link rel="manifest" href="programa.webmanifest"><link rel="apple-touch-icon" href="ikona.png"><meta name="theme-color" content="#07382f">'+
+      `<meta name="description" content="${about}"><meta property="og:title" content="${title}"><meta property="og:description" content="${about}">`)
     mkdirSync('site/aikstes',{recursive:true})
     for(const file of readdirSync('src/course/data'))copyFileSync('src/course/data/'+file,'site/aikstes/'+file)
+  }
+  if(web){
+    copyFileSync('public/ikona.png','site/ikona.png')
+    writeFileSync('site/programa.webmanifest',JSON.stringify({name:'Bebriuko kalėdinis žaidimas',short_name:'Bebriukas',lang:'lt',start_url:'./',
+      display:'standalone',background_color:'#07382f',theme_color:'#07382f',icons:[{src:'ikona.png',sizes:'512x512',type:'image/png',purpose:'any'}]}))
   }
   const target=web?resolve('site/index.html'):resolve('dist-local',name+'.html')
   const temp=target+'.'+process.pid+'.tmp'

@@ -6,9 +6,9 @@ import {distance,height,hole,surface,near,water,wet,deep,lost,out,house,pit,type
 // 130, 90 and 60 m including roll on level fairway without wind.
 // Name, carry in metres, m/s, degrees, rpm.
 export const clubs = ([
- ['Draiveris',171.6,53.82,15.5,3000],['5 geležinė',144.2,47.53,16.5,5100],
- ['7 geležinė',120.6,42.91,20,6500],['9 geležinė',85.7,35.31,27,8000],
- ['Sandas',59.1,28.53,36,9000],['Pateris',24,0,0,0]
+ ['Draiveris',172.6,54.03,15.5,3000],['5 geležinė',141.6,46.98,16.5,5100],
+ ['7 geležinė',118.9,42.51,20,6500],['9 geležinė',85.6,35.28,27,8000],
+ ['Sandas',59,28.47,36,9000],['Pateris',24,0,0,0]
 ] as const).map(([name,carry,speed,angle,spin])=>({name,carry,speed,angle:angle*Math.PI/180,spin}))
 export const putter=clubs.length-1
 export const lie:Record<Surface,number>={kelias:.8,tiltas:1,vanduo:0,ferveis:1,rafas:.87,bunkeris:.66,viržiai:.73,miškas:.76,greenas:1}
@@ -36,12 +36,17 @@ export function greenStep(v:Vector3,n:Vector3,dt:number,skid:number){
  v.addScaledVector(downhill,sliding+(dt-sliding)*5/7)
  v.setLength(Math.max(0,v.length()-loss))
 }
-// Normal restitution, turf deformation loss (per m/s of normal impact),
-// rolling deceleration in m/s². Soft turf dissipates more on steep impacts.
+// Restitution as a share of that of golf turf, how much the ball tilts its
+// own dent, rolling deceleration in m/s².
 const ground:Record<Surface,[number,number,number]>={
- kelias:[.42,.025,1.9],tiltas:[.45,.02,.9],vanduo:[0,1,10],ferveis:[.35,.031,1.05],greenas:[.27,.050,greenDrag],rafas:[.17,.077,3.7],
- bunkeris:[.04,.18,2.1],viržiai:[.1,.10,5],miškas:[.12,.09,4]
+ kelias:[1.35,.35,1.9],tiltas:[1.35,.3,.9],vanduo:[0,1,10],ferveis:[1,.87,1.05],greenas:[1,1.1,greenDrag],rafas:[.7,1.2,3.7],
+ bunkeris:[.1,1,2.1],viržiai:[.45,1.3,5],miškas:[.5,1.25,4]
 }
+// A.R. Penner, "The run of a golf ball" (2002): turf returns less of a hard
+// hit than of a soft one, and the dent of a fast shallow ball leans back
+// against it as if the ground were tilted.
+const restitution=(v:number)=>v<20?.51-.0375*v+.000903*v*v:.12
+const lean=15.4*Math.PI/180/18.6/(44.4*Math.PI/180)
 export const rollDrag=(s:Surface)=>ground[s][2]
 export const onGround=(p:Point)=>new Vector3(p.x,height(p.x,p.z)+radius,p.z)
 function normal({x,z}:Point){
@@ -60,6 +65,7 @@ export class Ball {
  omega=new Vector3()
  rolling=false
  entry?:Point
+ touch?:{on:Surface|'medis'|'siena'|'kotas',speed:number}
  cooldown=0
  private flagIn:boolean
  cupMotion?:Cup
@@ -109,15 +115,18 @@ export class Ball {
    this.omega.multiplyScalar(Math.exp(-.045*dt))
  }
  private bounce(n:Vector3,s:Surface){
-   const [e,loss]=ground[s]
-   const incoming=Math.max(0,-this.v.dot(n))
-   const rebound=e*incoming
-   // Compress the turf, then apply a friction impulse opposing contact
-   // slip. I=2mr²/5 gives an effective tangential mass of 2m/7.
-   this.v.projectOnPlane(n).multiplyScalar(Math.exp(-loss*incoming))
+   const [e,soft]=ground[s],down=Math.max(0,-this.v.dot(n))
+   if(down>.5)this.touch={on:s,speed:down}
+   const flat=n,along=this.v.clone().projectOnPlane(n),speed=this.v.length()
+   const tilt=Math.min(.6,soft*lean*speed*Math.atan2(along.length(),down))
+   n=n.clone().multiplyScalar(Math.cos(tilt)).addScaledVector(along.normalize(),-Math.sin(tilt))
+   const incoming=Math.max(0,-this.v.dot(n)),rebound=e*restitution(incoming)*incoming
+   // A friction impulse opposes the slip of the contact. I=2mr²/5 gives an
+   // effective tangential mass of 2m/7.
+   this.v.projectOnPlane(n)
    const arm=n.clone().multiplyScalar(-radius)
    const slip=this.omega.clone().cross(arm).add(this.v)
-   const impulse=slip.multiplyScalar(-2/7).clampLength(0,.52*(incoming+rebound))
+   const impulse=slip.multiplyScalar(-2/7).clampLength(0,.4*(incoming+rebound))
    // Loose sand absorbs most of the spin instead of kicking the ball forward.
    if(s==='bunkeris'){
      impulse.multiplyScalar(.16)
@@ -126,8 +135,11 @@ export class Ball {
    }
    this.v.add(impulse)
    this.omega.addScaledVector(arm.cross(impulse),2.5/radius**2)
-   if(rebound>.72)this.v.addScaledVector(n,rebound)
-   else this.rolling=true
+   this.v.addScaledVector(n,rebound)
+   const up=this.v.dot(flat)
+   if(up<.45){
+     this.v.addScaledVector(flat,-up);this.rolling=true
+   }
  }
  private roll(n:Vector3,s:Surface,dt:number){
    if(s==='greenas'){
@@ -166,16 +178,21 @@ export class Ball {
      return true
    }
    if(this.flagIn&&closest<=ballRadius+stick&&up<2.9){
+     this.touch={on:'kotas',speed:v.length()}
      this.flagIn=false
-     v.multiplyScalar(.24);this.omega.multiplyScalar(.24)
+     v.multiplyScalar(v.length()<6?.05:.24);this.omega.multiplyScalar(.24)
    }
  }
  step(dt:number,wind:Point){
    if(this.cupMotion&&!this.cupMotion.exit){
+     const struck=this.cupMotion.struck,speed=this.v.length()
      const result=this.cupMotion.advance(this.p,this.v,dt)
      this.p.y=this.cupMotion.y+radius-ballRadius
      this.rolling=!this.cupMotion.flying
-     if(this.cupMotion.struck)this.omega.setScalar(0)
+     if(this.cupMotion.struck){
+       if(!struck)this.touch={on:'kotas',speed}
+       this.omega.setScalar(0)
+     }
      return result
    }
    const travel=this.v.length()*dt
@@ -218,6 +235,7 @@ export class Ball {
    if(lost(p.x,p.z,p.y-floor))return 'penalty'
    const wall=house(p.x,p.z)
    if(wall&&p.y<height(p.x,p.z)+wall.h){
+     this.touch={on:'siena',speed:v.length()}
      p.x=x;p.z=z
      v.x*=-.35;v.z*=-.35
      // Lying against the wall on a slope.
@@ -231,6 +249,7 @@ export class Ball {
        if(h>1.03||distance(p,t)>reach)continue
        const n=new Vector3(p.x-t.x,0,p.z-t.z).normalize()
        if(v.dot(n)>=0)continue
+       this.touch={on:'medis',speed:v.length()}
        v.reflect(n).multiplyScalar(.39)
        this.omega.multiplyScalar(.39)
        this.cooldown=.15

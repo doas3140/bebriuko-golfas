@@ -1,13 +1,17 @@
 import {world} from './render/world'
 import {predict} from './game/putting'
 import {Round} from './game/round'
-import {sound,unlock} from './game/sound'
+import {sound,strike,land,unlock} from './game/sound'
+import {secure} from './game/secure'
+import {daily,streak,type Daily} from './game/daily'
+import {afterRest,afterWater,nearer,type Happening} from './game/chance'
+import {share} from './ui/share'
 import {music} from './game/music'
 import {clubs,onGround,putter} from './physics/ball'
 import {active,cards,activate,visit,hole,distance,type Tee} from './course/active'
 import {map as course} from './course/map'
 import {clubs as places,clubOf,read,type ClubId} from './course/clubs'
-import {save,kept,remember,record,newRound,door,birds,waiting,type Settings} from './game/history'
+import {save,kept,remember,record,newRound,leave,drive,door,birds,waiting,type Settings} from './game/history'
 import {createCalendar,peek} from './ui/calendar'
 import {birdOf} from './ui/birds'
 import {results} from './ui/results'
@@ -19,6 +23,8 @@ const dialog=(id:string)=>$(id) as HTMLDialogElement
 const canvas=$('course') as HTMLCanvasElement
 let view:Awaited<ReturnType<typeof world>>
 let loading=true
+// Playing the hole of the day, and the hole of the player's own to go back to.
+let today:Daily|undefined,own:{club:ClubId,hole:number}|undefined
 let club:ClubId=save.settings.club
 const delta=()=>Object.entries(save.round.scores).reduce((sum,[n,v])=>sum+v-cards[Number(n)-1].par,0)
 const played=()=>save.round.club===club?Object.keys(save.round.scores).length:0
@@ -42,16 +48,38 @@ function teeLabels(){
  const h=cards[picker.selectedIndex]
  for(const o of select('tee').options)o.text=o.text.split(' ·')[0]+' · '+h[o.value as Tee]+' m'
 }
-function pick(n:number){picker.value=String(n);teeLabels();remember({hole:n})}
-picker.onchange=()=>pick(Number(picker.value))
+function pick(n:number){picker.value=String(n);teeLabels();if(!today)remember({hole:n})}
+picker.onchange=()=>{pick(Number(picker.value));menuLines()}
+// The unfinished hole, when it is the one picked in the menu.
+const unfinished=()=>{
+ const c=save.current
+ return c&&!c.day&&c.club===club&&c.hole===Number(picker.value)?c:undefined
+}
 function menuLines(){
  $('birdCount').textContent='Kalendorius '+birds()+'/72'
  $('calendarOpen').classList.toggle('waiting',waiting()>0)
- const n=played()
- $('roundLine').hidden=!n
- if(n)$('roundLine').firstElementChild!.textContent='Raundas: '+n+' duob. · '+signed(delta())
+ const n=played(),c=unfinished(),d=daily(),got=save.daily?.[d.day],row=streak()
+ $('play').lastChild!.textContent=c?'Tęsti':'Žaisti'
+ $('roundLine').hidden=!n&&!c
+ $('newRound').textContent=c?'Iš naujo':'Naujas raundas'
+ $('roundLine').firstElementChild!.textContent=c?c.hole+' duobutė: '+c.strokes+' sm.':'Raundas: '+n+' duob. · '+signed(delta())
+ $('dailyOpen').lastElementChild!.textContent=got?'Dienos: '+got+' sm. ✓'+(row>1?' · '+row+' d.':''):
+   save.current?.day===d.day?'Dienos: tęsti':'Dienos duobutė'
+ $('dailyOpen').classList.toggle('done',!!got)
 }
-$('newRound').onclick=()=>{newRound(club);pick(1);menuLines()}
+$('newRound').onclick=()=>{
+ if(unfinished())leave()
+ else{newRound(club);pick(1)}
+ menuLines()
+}
+// The same hole, tee and wind for everybody today.
+$('dailyOpen').onclick=async()=>{
+ if(loading)return
+ const d=daily()
+ own={club,hole:Number(picker.value)};today=d
+ if(!await travel(d.club,d.hole)){today=own=undefined;return}
+ pick(d.hole);start(false,d.hole)
+}
 clubPicker.onchange=()=>void travel(clubPicker.value as ClubId)
 // Draws the course again after another club or hole is put in place.
 async function rebuild(change:()=>void|Promise<void>){
@@ -86,7 +114,8 @@ async function travel(to:ClubId,n=1){
  if(!await rebuild(()=>{visit(data);activate(n)}))return false
  club=to;clubPicker.value=to
  chart.replaceChildren()
- remember({club});pick(n)
+ if(!today)remember({club})
+ pick(n)
  menu=true;game=new Round(select('tee').value as Tee)
  decorate();menuLines();refresh()
  return true
@@ -97,6 +126,9 @@ function decorate(){
  view.plumage(birdOf(club,hole.n).look)
 }
 $('gifts').addEventListener('change',()=>{decorate();dirty=true})
+const surprises=$('surprises') as HTMLInputElement
+surprises.checked=save.settings.surprises!==false
+surprises.addEventListener('change',()=>remember({surprises:surprises.checked}))
 const calendar=createCalendar({
  par:(id,n)=>id===club?cards[n-1].par:save.plays.find(p=>p.club===id&&p.hole===n)?.par,
  sound:name=>sound(name),
@@ -163,6 +195,9 @@ $('chartPlay').onclick=()=>{dialog('chartBox').close();start()}
 let intro=0,reactionTime=0
 let reaction:'Celebrate'|'Sad'|undefined
 let previousDistance=0
+// An animal at work with the ball; at most one a hole.
+let happening:Happening|undefined,happened=false,arranged:Happening|undefined
+let shot={x:0,z:0,club:0,power:0}
 let game:Round,menu=true,map=false,hold=0,dirty=true
 let stage=0,timer=0,power=0,error=0,notice=0
 const dragMode=()=>select('mode').value==='drag'
@@ -224,25 +259,36 @@ async function start(home=false,n=Number(picker.value)){
    if(!await rebuild(()=>activate(n)))return
  }
  // A finished round stays in the history and the next one starts clean.
- if(!home&&(save.round.club!==club||played()===18))newRound(club)
+ if(!home&&!today&&(save.round.club!==club||played()===18))newRound(club)
+ if(home&&today){
+   const to=own!
+   today=own=undefined
+   if(to.club!==club){menu=true;if(await travel(to.club,to.hole))return}
+   pick(to.hole)
+ }
  if(home)menuLines()
- menu=home;game=new Round(select('tee').value as Tee)
+ const c=save.current,go=home||!c||c.day!==today?.day||c.club!==club||c.hole!==hole.n||active.out(c.x,c.z)||active.wet(c.x,c.z)?undefined:c
+ menu=home
+ game=go?new Round(go.tee,go.speed,go.bearing):today?new Round(today.tee,today.speed,today.bearing):new Round(select('tee').value as Tee)
+ if(go)game.resume(go.strokes,go)
+ happening=undefined;happened=false;view.animals.clear()
  stage=hold=notice=0;map=false;pointer=null
  $('message').hidden=true
  reaction=undefined
- intro=menu?0:.001
+ intro=menu||go?0:.001
  decorate()
  if(!menu){sound('bells');view.start(game)}
+ if(go)message('Tęsiame: '+go.strokes+' sm. jau padaryta',2.4)
  refresh()
 }
 $('skip').onclick=skip
 function skip(){
  intro=0
- message(dragMode()?'Tempk žemyn per aikštę':'Brauk į šoną ir taikykis',2.4)
+ message(today?'Dienos duobutė · visiems tas pats vėjas':dragMode()?'Tempk žemyn per aikštę':'Brauk į šoną ir taikykis',2.4)
  refresh()
 }
 $('play').onclick=()=>start()
-$('again').onclick=()=>{pick(hole.n);start()}
+$('again').onclick=()=>{pick(hole.n);start(false,hole.n)}
 $('next').onclick=()=>{pick(hole.n%18+1);start()}
 $('openDoor').onclick=()=>{$('openDoor').hidden=true;$('peek').replaceChildren();calendar.open(club,hole.n)}
 $('home').onclick=$('back').onclick=()=>start(true)
@@ -267,6 +313,7 @@ for(const [id,direction] of [['left',-1],['right',1]] as const){
 function shoot(){
  if(!aiming())return
  previousDistance=game.remaining
+ shot={x:game.pos.x,z:game.pos.z,club:game.club,power}
  game.shoot(Math.max(putting()?.001:.035,power),error)
  hold=stage=notice=0;refresh()
 }
@@ -366,15 +413,40 @@ function labels(){
  label({x:-22,z:0},'⚑ '+hole.n)
  label(game.pos,'')
 }
+const buzz=(pattern:number|number[])=>{if(($('audio') as HTMLInputElement).checked)navigator.vibrate?.(pattern)}
+// Keeps the hole as it stands, so that it goes on after the page is closed.
+function keep(){
+ if(menu||!game.strokes)return
+ const {x,z}=game.pos
+ leave({club,hole:hole.n,tee:game.start,strokes:game.strokes,x,z,speed:game.speed,bearing:game.bearing,...today&&{day:today.day}})
+}
+function meddle(h:Happening){
+ happening=h;happened=true
+ game.happen();view.animals.begin(h)
+ sound(h.kind==='magpie'?'caw':'growl')
+ message(h.kind==='magpie'?'Šarka nusižiūrėjo kamuoliuką…':h.kind==='rescue'?'Krokodilas kažką rado…':'Atsargiai, krokodilas!',2.4)
+}
+function settled(){
+ const h=happening!,m=Math.round(nearer(h))
+ happening=undefined
+ // The crocodile returns the ball before the penalty stroke counts.
+ game.settle(h.to,h.kind==='rescue'?-1:0)
+ land({on:'rafas',speed:3})
+ message(h.kind==='rescue'?'Krokodilas grąžino kamuoliuką – be baudos!':
+   (h.kind==='magpie'?'Šarka nunešė ':'Krokodilas nusviedė ')+Math.abs(m)+' m '+(m>=0?'arčiau vėliavos!':'toliau nuo vėliavos'),3.2)
+ keep();refresh()
+}
 function result(){
  const n=game.strokes-hole.par
  $('rank').textContent=['Albatrosas','Erelis','Paukštelis','Par','Bogis','Dvigubas bogis','Trigubas bogis'][n+3]??(n<0?'Vienu smūgiu!':'+'+n)
- const before=door(club,hole.n)
- record({club,hole:hole.n,tee:game.start,par:hole.par,strokes:game.strokes,at:Date.now()})
+ const before=door(club,hole.n),first=today&&save.daily?.[today.day]===undefined
+ record({club,hole:hole.n,tee:game.start,par:hole.par,strokes:game.strokes,at:Date.now()},today?.day)
  // The next start of the game continues at the following hole.
- remember({hole:hole.n%18+1})
+ if(!today)remember({hole:hole.n%18+1})
  const now=door(club,hole.n),done=played()===18
- $('heading').textContent=hole.n+' duobutė · Par '+hole.par+' · '+game.strokes+' sm.'
+ $('next').hidden=!!today
+ $('share').textContent='Pasidalinti'
+ $('heading').textContent=(today?'⭐ '+clubOf(club).name+' '+hole.n:hole.n+' duobutė')+' · Par '+hole.par+' · '+game.strokes+' sm.'
  $('next').textContent=hole.n===18?'Nuo 1 duobutės':'Kita duobutė'
  $('again').textContent='Kartoti duobutę'
  const fresh=now.under>0&&now.under>now.shown
@@ -383,10 +455,21 @@ function result(){
  const lines=[]
  if(before.best!==undefined&&game.strokes<before.best)lines.push('Naujas rekordas! Buvo '+before.best+' sm.')
  else if(before.best!==undefined)lines.push('Rekordas '+Math.min(before.best,game.strokes)+' sm.')
- lines.push((done?'Raundas baigtas: ':'Raundas: ')+played()+' duob. · '+Object.values(save.round.scores).reduce((a,b)=>a+b,0)+' sm. ('+signed(delta())+')')
+ if(today){
+   lines.push(first?'Dienos rezultatas įrašytas'+(streak()>1?' · '+streak()+' d. iš eilės!':'!'):'Įskaitytas pirmas bandymas: '+save.daily![today.day]+' sm.')
+ }else lines.push((done?'Raundas baigtas: ':'Raundas: ')+played()+' duob. · '+Object.values(save.round.scores).reduce((a,b)=>a+b,0)+' sm. ('+signed(delta())+')')
  if(!kept)lines.push('Naršyklė neleidžia išsaugoti istorijos.')
  $('total').textContent=lines.join('\n')
  dialog('result').showModal()
+}
+$('share').onclick=async()=>{
+ const n=game.strokes-hole.par,line=n<0?'🐦'.repeat(Math.min(3,-n)):n?'⛳':'🎄'
+ const web=/^https?:$/.test(location.protocol)&&/\.[a-z]{2,}$/.test(location.hostname)
+ const text='Bebriuko kalėdinis žaidimas\n'+(today?'⭐ Dienos duobutė '+today.day+'\n':'')+clubOf(club).name+', '+hole.n+' duobutė, par '+hole.par+
+   '\n'+line+' '+$('rank').textContent+' – '+game.strokes+' sm.'+(today&&streak()>1?'\n🔥 '+streak()+' d. iš eilės':'')+(web?'\n'+location.origin+location.pathname:'')
+ const done=await share(text)
+ if(done==='copied')$('share').textContent='Nukopijuota ✓'
+ if(done==='failed')$('share').textContent='Nepavyko pasidalinti'
 }
 dialog('result').oncancel=e=>e.preventDefault()
 let last=0,lastDraw=0,lastFrame=0
@@ -411,29 +494,54 @@ function frame(now:number){
      refresh()
    }
  }
- const event=game.update(dt)
+ if(happening&&view.animals.step(dt,game.ball!.p))settled()
+ const event=game.update(dt),touch=game.ball?.touch
+ if(touch){land(touch);game.ball!.touch=undefined}
+ const flew=view.animals.flying
+ if(!menu&&(flew||!map&&!putting()&&!today&&surprises.checked))view.animals.fly(dt,game.pos,view.dir)
+ if(view.animals.flying&&!flew)sound('honk')
+ if(game.phase==='follow'&&view.animals.bump(game.ball!.p)){
+   game.ball!.v.multiplyScalar(.5);sound('honk');message('Pataikei į žąsį! Jai viskas gerai',2.6)
+ }
+ // The crocodile waits for the splash to settle.
+ if(arranged&&game.hold&&game.elapsed>.6){meddle(arranged);arranged=undefined}
  if(event){
-   if(event==='hit'||event==='cup')sound(event)
+   if(event==='hit'){strike(shot.club,shot.power);buzz(12)}
+   if(event==='cup'){sound('cup');buzz([25,40,60])}
    if(event==='cup'&&game.birdie)sound('bird')
-   if(event==='water')message('Vanduo · +1 · Kamuoliukas krante',3)
+   const lucky=!today&&!happened&&surprises.checked
+   if(event==='water'){
+     sound('splash')
+     arranged=lucky?afterWater(game.ball!.entry??game.ball!.p,game.pos,game.ball!.p):undefined
+     game.hold=!!arranged
+     if(!arranged)message('Vanduo · +1 · Kamuoliukas krante',3)
+   }
    if(event==='ob')message('Už ribų · +1 · Kartok smūgį',3)
    if(event==='penalty')message('Miškas · +1 baudos smūgis',3)
+   const next=event==='rest'&&lucky?afterRest(game.pos):undefined
+   if(event==='rest'&&shot.club!==putter){
+     const m=Math.round(distance(game.pos,shot))
+     if(shot.club===0&&drive({m,club,hole:hole.n,at:Date.now()}))message('Tolimiausias tavo draiveris: '+m+' m!',3)
+     else if(m>15)message('Smūgis '+m+' m')
+   }
    if(event==='finished'){
      sound('bells')
      reaction=game.strokes<=hole.par?'Celebrate':'Sad'
-   }else if(event==='penalty'||event==='rest'&&(game.terrain==='bunkeris'||game.remaining>previousDistance)){
+   }else if(next)meddle(next)
+   else if(event==='penalty'||event==='rest'&&(game.terrain==='bunkeris'||game.remaining>previousDistance)){
      reaction='Sad'
    }else if(event==='rest'&&(game.terrain==='greenas'&&previousDistance>20||game.terrain==='ferveis'&&previousDistance-game.remaining>100)){
      reaction='Celebrate'
    }
    if(reaction)reactionTime=0
+   if(game.phase==='aim')keep()
    refresh()
  }
  const dropping=game.phase==='drop'||game.phase==='finished'
- const follow=game.phase==='splash'||game.phase==='follow'||dropping,moving=follow||game.phase==='swing'
+ const follow=game.phase==='splash'||game.phase==='event'||game.phase==='follow'||dropping,moving=follow||game.phase==='swing'
  if(moving)view.pace((now-lastFrame)/1000)
  lastFrame=now
- if(!dirty&&!moving&&!intro&&!reaction&&(map||now-lastDraw<50))return
+ if(!dirty&&!moving&&!intro&&!reaction&&!view.animals.flying&&(map||now-lastDraw<50))return
  lastDraw=now
  const pos=follow?game.ball!.p:game.pos
  // Idle animation frames can reuse the same fixed-step putting preview.
@@ -444,7 +552,7 @@ function frame(now:number){
  dirty=false
  if(!menu){
    const d=distance(pos)
-   $('distance').innerHTML='Iki ⚑ <b>'+(d<10?number(d):Math.round(d))+' m</b> · '+(follow?'Smūgis':game.terrain)
+   $('distance').innerHTML='Iki ⚑ <b>'+(d<10?number(d):Math.round(d))+' m</b> · '+(follow?'Smūgis':game.terrain==='viržiai'?'aukšta žolė':game.terrain)
    $('arrow').style.transform='rotate('+game.windAngle+'rad)'
    labels()
  }
@@ -466,7 +574,7 @@ async function open(){
  frame(performance.now())
  $('loading').hidden=true
 }
-open().catch(failed)
+if(!secure())open().catch(failed)
 function failed(error:unknown){
  $('menu').hidden=true
  $('loading').textContent='Nepavyko įkelti 3D modelių. Atnaujinkite puslapį ir bandykite dar kartą.'

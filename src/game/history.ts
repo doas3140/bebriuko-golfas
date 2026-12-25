@@ -4,21 +4,28 @@ import type {Tee} from '../course/layout'
 // Everything the player has done, kept in the browser and read back on every
 // start. Every finished hole is stored, nothing is ever thrown away.
 export type Play={club:ClubId,hole:number,tee:Tee,par:number,strokes:number,at:number}
-export type Settings={club:ClubId,hole:number,tee:Tee,mode:'drag'|'tap',audio:boolean,music:boolean,gifts:boolean}
-type Save={version:1,settings:Settings,plays:Play[],
+export type Settings={club:ClubId,hole:number,tee:Tee,mode:'drag'|'tap',audio:boolean,music:boolean,gifts:boolean,surprises?:boolean}
+// A hole left unfinished: where the ball lies, the strokes and the wind.
+export type Current={club:ClubId,hole:number,tee:Tee,strokes:number,x:number,z:number,speed:number,bearing:number,day?:string}
+export type Drive={m:number,club:ClubId,hole:number,at:number}
+export type Save={version:1,settings:Settings,plays:Play[],
  // The round being played: strokes by hole.
  round:{club:ClubId,scores:Record<number,number>},
  // Calendar doors that have been opened, by 'club/hole': the best result
  // under par (1 birdie, 2 eagle…) already shown behind the door.
- opened:Record<string,number>}
+ opened:Record<string,number>,
+ // Strokes of the first finished try at the hole of each day.
+ daily?:Record<string,number>,
+ current?:Current,longest?:Drive}
 // Never rename this key or the club ids: players would lose what they saved.
-const key='bebriuko-golfas'
+export const key='bebriuko-golfas'
 const fresh=():Save=>({version:1,
  settings:{club:'vilkes',hole:1,tee:'yellow',mode:'drag',audio:true,music:true,gifts:true},
  plays:[],round:{club:'vilkes',scores:{}},opened:{}})
 
 const whole=(n:unknown,min:number,max:number):n is number=>Number.isInteger(n)&&Number(n)>=min&&Number(n)<=max
 const known=(id:unknown)=>clubs.some(c=>c.id===id)
+const date=/^\d{4}-\d\d-\d\d$/
 // Read whatever is usable, so one damaged field never costs the whole history.
 export function parse(text:string|null):Save{
  const save=fresh()
@@ -30,7 +37,7 @@ export function parse(text:string|null):Save{
  if(whole(s.hole,1,18))save.settings.hole=s.hole
  if(['white','yellow','red'].includes(s.tee))save.settings.tee=s.tee
  if(['drag','tap'].includes(s.mode))save.settings.mode=s.mode
- for(const k of ['audio','music','gifts'] as const)if(typeof s[k]==='boolean')save.settings[k]=s[k]
+ for(const k of ['audio','music','gifts','surprises'] as const)if(typeof s[k]==='boolean')save.settings[k]=s[k]
  if(Array.isArray(old.plays))save.plays=old.plays.filter((p:any)=>p&&known(p.club)&&whole(p.hole,1,18)&&
    whole(p.par,3,6)&&whole(p.strokes,1,999)&&['white','yellow','red'].includes(p.tee)&&Number.isFinite(p.at))
  if(known(old.round?.club)){
@@ -41,6 +48,11 @@ export function parse(text:string|null):Save{
    const [club,n]=k.split('/')
    if(known(club)&&whole(Number(n),1,18)&&whole(v,1,9))save.opened[k]=v
  }
+ for(const [k,v] of Object.entries(old.daily??{}))if(date.test(k)&&whole(v,1,999))(save.daily??={})[k]=v
+ const c=old.current,l=old.longest,tees=['white','yellow','red']
+ if(c&&known(c.club)&&whole(c.hole,1,18)&&tees.includes(c.tee)&&whole(c.strokes,1,999)&&
+   [c.x,c.z,c.speed,c.bearing].every(Number.isFinite)&&(c.day===undefined||date.test(c.day)))save.current=c
+ if(l&&known(l.club)&&whole(l.hole,1,18)&&whole(l.m,1,999)&&Number.isFinite(l.at))save.longest=l
  return save
 }
 const storage=()=>{try{return globalThis.localStorage}catch{return undefined}}
@@ -51,8 +63,33 @@ export function store(){
 }
 export function remember(change:Partial<Settings>){Object.assign(save.settings,change);store()}
 
-export function record(play:Play){
- save.plays.push(play)
+// Adds what was played at the other address of this page. Nothing is replaced
+// by less: plays are joined, and of doors, days and drives the better one stays.
+export function merge(other:Save){
+ const name=(p:Play)=>[p.at,p.club,p.hole,p.strokes].join(),have=new Set(save.plays.map(name))
+ const empty=!save.plays.length
+ save.plays=[...save.plays,...other.plays.filter(p=>!have.has(name(p)))].sort((a,b)=>a.at-b.at)
+ for(const [k,v] of Object.entries(other.opened))save.opened[k]=Math.max(v,save.opened[k]??0)
+ if(other.daily)save.daily={...other.daily,...save.daily}
+ if(other.longest&&other.longest.m>(save.longest?.m??0))save.longest=other.longest
+ if(empty){save.settings=other.settings;save.round=other.round;if(other.current)save.current=other.current}
+ store()
+}
+export function leave(current?:Current){
+ if(current)save.current=current;else delete save.current
+ store()
+}
+// True when this is the longest drive so far.
+export function drive(d:Drive){
+ if(d.m<=(save.longest?.m??0))return false
+ save.longest=d;store()
+ return true
+}
+
+// The hole of the day belongs to the history and the calendar, not the round.
+export function record(play:Play,day?:string){
+ save.plays.push(play);delete save.current
+ if(day){(save.daily??={})[day]??=play.strokes;store();return}
  if(save.round.club!==play.club)save.round={club:play.club,scores:{}}
  save.round.scores[play.hole]=play.strokes
  store()

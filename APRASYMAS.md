@@ -139,7 +139,9 @@ Bunkerių forma ir gylis – iš skenavimo (0,4–1 m). Pridėtas tik ~20 cm sm�
 
 ## 15. Riedėjimas
 
-Fervėjus kietas, kaip links aikštyne: draiverio kamuoliukas nurieda apie 28 m, 5 geležinės apie 16 m, 7 geležinės apie 9 m, sando apie 1 m (įskaičiuota į lazdų atstumus).
+Fervėjus kietas, kaip links aikštyne: draiverio kamuoliukas nurieda apie 27 m, 5 geležinės apie 18 m, 7 geležinės apie 11 m, 9 geležinės apie 4 m, sando apie 1 m (įskaičiuota į lazdų atstumus).
+
+Atšokimas – pagal A. R. Penner modelį („The run of a golf ball“, 2002): kuo stipresnis smūgis į žemę, tuo mažiau jos grąžina, o greitas ir žemas kamuoliukas atsiremia į savo paties įspaudą. Skrydžio atstumai palyginti su „TrackMan“ PGA Tour vidurkiais.
 
 ## 16. Starto iškaba
 
@@ -167,3 +169,14 @@ Pateris ne ant greeno siekia iki 25 m, galia įvertina lėtesnę žolę kelyje i
 - **Dovanos žaidime:** 3 paukšteliai – žvaigždžių uodega, 6 – kamuoliukas-burbuliukas, 10 – snygis, 18 – auksinis kamuoliukas, 36 – šiaurės pašvaistė, 72 – bebriuko karūna. Nustatymuose jas galima išjungti.
 - **Lazdos:** draiveris – tik pirmam duobutės smūgiui, iš smėlio – tik 9 geležinė arba sandas; kitos tuo metu papilkėja.
 - **Vėliava:** smūgiuojant ne nuo greeno vėliava lieka duobutėje. Kamuoliukas, pataikęs į kotą įprastu greičiu, įkrinta, o per stiprus atšoka (`npm run test:chips`).
+
+## 19. Netikėtumai, dienos duobutė ir tęsimas
+
+- **Krokodilas:** gyvena vandenyje. Kartais (35 %) išspjauna įkritusį kamuoliuką į krantą be baudos, o iki ~7 m nuo vandens sustojusį gali pagriebti ir nusviesti 7–15 m.
+- **Šarka:** retkarčiais (7 %) nuneša kamuoliuką 12–26 m, dažniau link vėliavos.
+- **Žąsys:** praskrenda žemai skersai duobutės. Pataikius į žąsį kamuoliukas netenka pusės greičio, žąsiai nieko nenutinka.
+- Gyvūnas į kamuoliuką įsikiša daugiausia kartą per duobutę, niekada nepaskiria baudos ir nepalieka jo blogoje vietoje (`npm run test:holes`). Išjungiama nustatymuose („Netikėtumai aikštėje“).
+- **Dienos duobutė:** kasdien viena duobutė, visiems tas pats startas ir vėjas, be gyvūnų. Įskaitomas pirmas bandymas, skaičiuojamos dienos iš eilės.
+- **Tęsimas:** nebaigta duobutė išlieka uždarius puslapį.
+- **http → https:** svetainė persiunčia į saugų adresą ir kartu perkelia istoriją (`src/game/secure.ts`).
+- **Vilkės spalvos:** viržynai (iš oro nuotraukos) piešiami žaliai, ruda lieka tik prie pat vandens. Fizika ten kaip aukštoje žolėje.

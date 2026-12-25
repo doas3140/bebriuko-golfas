@@ -3,8 +3,19 @@ import {map as course,cover,elevation,width,depth,type Area,type XY} from '../co
 import type {Surface} from '../course/layout'
 
 export const colors:Record<Surface,number>={tiltas:0x775037,vanduo:0x3a90bb,ferveis:0x8ac746,rafas:0x539539,
- greenas:0xb6df61,bunkeris:0x8ac746,viržiai:0xa97a62,miškas:0x3f6f3c,kelias:0xcdb98f}
-export const meadow=0x8f9d4a // dry grass
+ greenas:0xb6df61,bunkeris:0x8ac746,viržiai:0x5f9440,miškas:0x3f6f3c,kelias:0xcdb98f}
+const dry=0x8f9d4a
+// Vilkė, the course with heather, is green all over; only the heather on the
+// banks stays brown.
+export const bank=0x8a7048
+let green:typeof course|undefined,heather=false
+export function meadow(){
+ if(green!==course){
+   green=course;heather=false
+   for(let z=0;z<depth&&!heather;z+=4)for(let x=0;x<width&&!heather;x+=4)heather=cover(x,z)===2
+ }
+ return heather?0x73a03f:dry
+}
 const css=(n:number)=>'#'+n.toString(16).padStart(6,'0')
 export function trace(c:CanvasRenderingContext2D,ring:Area,closed=true){
  c.beginPath()
@@ -20,9 +31,9 @@ export function overview(relief:boolean){
  const canvas=pictures[+relief]=document.createElement('canvas')
  canvas.width=width;canvas.height=depth
  const c=canvas.getContext('2d',{willReadFrequently:true})!
- const image=c.createImageData(width,depth),data=image.data
+ const image=c.createImageData(width,depth),data=image.data,grass=meadow()
  for(let j=0,k=0;j<depth;j++)for(let i=0;i<width;i++,k+=4){
-   const s=cover(i,j),n=s>=10?colors.miškas:[colors.rafas,meadow,colors.viržiai,colors.kelias][s]
+   const s=cover(i,j),n=s>=10?colors.miškas:[colors.rafas,grass,colors.viržiai,colors.kelias][s]
    data[k]=n>>16;data[k+1]=n>>8&255;data[k+2]=n&255;data[k+3]=255
  }
  c.putImageData(image,0,0)

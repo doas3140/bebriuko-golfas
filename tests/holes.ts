@@ -7,6 +7,7 @@ import vgolf from '../src/course/data/vgolf.json'
 import klaipeda from '../src/course/data/klaipeda.json'
 import {Ball,onGround,putter,stepTime} from '../src/physics/ball'
 import {Round} from '../src/game/round'
+import {afterRest,afterWater,dry} from '../src/game/chance'
 import points0 from './relief/vilkes.json'
 import points1 from './relief/europos.json'
 import points2 from './relief/vgolf.json'
@@ -71,13 +72,16 @@ for(const n of list){
  const scores:string[]=[]
  for(const tee of ['white','yellow','red'] as Tee[]){
    const game=new Round(tee),seen:string[]=[]
+   let left=Infinity,push=1
    Object.assign(game.wind,{x:0,z:0})
    game.prepare()
    while(game.phase!=='finished'&&game.strokes<20){
      if(game.phase==='aim'){
        seen.push(game.terrain[0]+Math.round(game.remaining)+'/'+game.club)
        const putts=game.club===putter
-       game.shoot(putts?game.pace/game.reach:Math.min(1,Math.max(.05,game.remaining/game.reach)),0)
+       // Harder when the last ball rolled back down a bank.
+       push=game.remaining>.8*left&&game.remaining<30?push*1.25:1;left=game.remaining
+       game.shoot(putts?game.pace/game.reach:Math.min(1,Math.max(.05,push*game.remaining/game.reach)),0)
      }
      const event=game.update(.05)
      if(event==='water'||event==='penalty'||event==='ob')seen.push(event.toUpperCase())
@@ -115,6 +119,15 @@ for(const n of list){
    if(!end||!Number.isFinite(b.p.y)||end==='rest'&&b.p.y<height(b.p.x,b.p.z)-.05){moving++;if(process.env.WHERE)console.log('ball',end,b.p.toArray(),b.v.toArray(),surface(b.p.x,b.p.z),active.water(b.p.x,b.p.z),[active.east(b.p.x,b.p.z),active.south(b.p.x,b.p.z)])}
  }
  say(!moving,moving+' balls never settle')
+ // Whatever the animals do, the ball ends on open turf of the course.
+ let lost=0
+ for(let i=0;i<150;i++){
+   const x=active.view.left+active.random()*active.view.width,z=active.view.top+active.random()*active.view.depth
+   if(active.out(x,z))continue
+   const h=active.wet(x,z)?afterWater({x,z},hole.tees.yellow,{x,z},()=>0):afterRest(onGround({x,z}),active.random)
+   if(h&&(h.kind==='rescue'?active.wet(h.to.x,h.to.z)||active.out(h.to.x,h.to.z):!dry(h.to.x,h.to.z)))lost++
+ }
+ say(!lost,lost+' balls left by an animal in a bad place')
  console.log(n,'par',hole.par,'strokes',scores.join(' '),'· card/real',(['white','yellow','red'] as Tee[]).map(k=>hole[k]+'/'+Math.round(distance(hole.tees[k]))).join(' '),
    '· bunkers',dips.length,dips.map(d=>d.toFixed(1)).join(' '),'· drops',drops,far.toFixed(0)+' m · trees',active.trees.length,'· sand',stuck+'/'+sand,'· highest',Math.round(Math.max(...hole.bunkers.length?[terrain(from.x,from.z)]:[0])*10)/10,((performance.now()-t0)/1000).toFixed(1)+'s')
 }

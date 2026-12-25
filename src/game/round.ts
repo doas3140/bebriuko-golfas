@@ -3,17 +3,17 @@ import {bump,putt,readGreen} from './putting'
 import {relief,route,height,distance,hole,surface,wooded,type Point,type Tee} from '../course/active'
 
 // Full-shot rollout on level fairway and green, in club order.
-const fairway=[28.4,15.8,9.4,4.3,.9]
-const green=[21.8,9.4,4,.7,-1]
+const fairway=[27.4,18.4,11.1,4.4,1]
+const green=[17.3,11.8,6.8,2.4,.1]
 // Distance grows as swing speed to this power, so the meter can be
 // linear in metres.
-const response=[1.13,1.2,1.28,1.42,1.47]
+const response=[1.36,1.32,1.26,1.29,1.42]
 export class Round{
  pace=0
  strokes=0
  aim=0
  club=0
- phase:'aim'|'swing'|'follow'|'splash'|'drop'|'finished'='aim'
+ phase:'aim'|'swing'|'follow'|'splash'|'event'|'drop'|'finished'='aim'
  shotTime=0
  get impact(){return (this.club===putter?17:22)/30}
  get birdie(){return this.strokes<hole.par}
@@ -24,9 +24,7 @@ export class Round{
  get finishing(){return this.phase==='follow'&&this.shotTime<this.finish+.5}
  elapsed=0
  ball?:Ball
- readonly speed=1+Math.random()*4
- private bearing=Math.random()*2*Math.PI
- wind={x:this.speed*Math.sin(this.bearing),z:-this.speed*Math.cos(this.bearing)}
+ readonly wind:{x:number,z:number}
  get windAngle(){return this.bearing-this.aim}
  get terrain(){return surface(this.pos.x,this.pos.z)}
  get remaining(){return distance(this.pos)}
@@ -42,9 +40,24 @@ export class Round{
  get limit(){return this.club===3?10/9:1}
  get tee(){return hole.tees[this.start]}
  pos:ReturnType<typeof onGround>
- constructor(public start:Tee){
+ constructor(public start:Tee,readonly speed=1+Math.random()*4,readonly bearing=Math.random()*2*Math.PI){
+   this.wind={x:speed*Math.sin(bearing),z:-speed*Math.cos(bearing)}
    this.pos=onGround(this.tee)
    this.prepare()
+ }
+ // An animal has the ball: update() waits until settle() puts it down.
+ hold=false
+ happen(){
+   this.ball??=new Ball(this.pos,1,this.aim,0,0)
+   this.phase='event';this.hold=false
+   return this.ball.p
+ }
+ settle(at:Point,strokes=0){
+   this.strokes+=strokes;this.pos=onGround(at);this.ball=undefined;this.prepare()
+ }
+ // Goes on with a hole that was left unfinished.
+ resume(strokes:number,at:Point){
+   this.strokes=strokes;this.pos=onGround(at);this.prepare()
  }
  prepare(){
    this.autoClub()
@@ -138,7 +151,7 @@ export class Round{
    this.shotTime+=dt
    this.elapsed+=dt
    if(this.phase==='splash'){
-     if(this.elapsed<.75)return
+     if(this.elapsed<.75||this.hold)return
      this.pos=onGround(relief(this.ball.entry!,this.pos))
      this.ball=undefined
      this.prepare()

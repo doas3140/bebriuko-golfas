@@ -45,7 +45,8 @@ export class Cup {
        p.x+=nx*push;p.z+=nz*push;d=ballRadius+stick
        if(impact>0){
          // A firm chip drops; a ball hit far too hard springs back off it.
-         const back=1+Math.min(.5,.1+.04*impact)
+         // Higher up the stick bends away and the ball slides down along it.
+         const back=1+(this.flying&&this.y>.12&&impact<5.5?.01*impact:Math.min(.5,.1+.04*impact))
          v.x+=back*impact*nx;v.z+=back*impact*nz
          const keep=1-Math.min(.72,.5*impact/Math.max(.001,Math.hypot(v.x,v.z)))
          v.x*=keep;v.z*=keep
