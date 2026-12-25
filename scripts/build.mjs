@@ -1,4 +1,5 @@
 import { build } from 'vite'
+import { createHash } from 'node:crypto'
 import { copyFileSync, readFileSync, readdirSync, renameSync, writeFileSync, rmSync, mkdirSync } from 'node:fs'
 import { extname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -23,6 +24,9 @@ function inline(url) {
 
 async function render(name) {
   const [template, entry] = pages[name], web = name==='svetaine'
+  // Changes with the courses, so that a browser never pairs a new page with old course files.
+  const version = createHash('sha256')
+  for (const file of readdirSync('src/course/data').sort()) version.update(readFileSync('src/course/data/'+file))
   const models = {}
   for (const file of readdirSync('public',{recursive:true})) {
     if (/^models\/.*\.glb$/i.test(file)) models['/'+file] = inline(file)
@@ -38,7 +42,7 @@ async function render(name) {
     .replace(/\b(src|href)=(["'])(.*?)\2/gi, (_,attr,q,url)=>attr+'='+q+inline(url)+q)
   const result = await build({
     configFile:false, envDir:false, logLevel:'warn',
-    define:{__MODELS__:JSON.stringify(models),__WEB__:String(web)},
+    define:{__MODELS__:JSON.stringify(models),__WEB__:web?JSON.stringify(version.digest('hex').slice(0,10)):'false'},
     plugins:[{
       name:'offline-entry',
       resolveId(id){ if(id==='virtual:offline') return '\0offline' },
