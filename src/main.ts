@@ -174,7 +174,12 @@ const clubButtons=clubs.map((club,index)=>{
  const button=document.createElement('button')
  button.innerHTML='<svg aria-hidden="true"><use href="#club'+index+'"/></svg>'
  button.setAttribute('aria-label',club.name)
- button.onclick=()=>{if(aiming()&&!stage){game.club=index;refresh()}}
+ button.onclick=()=>{
+   if(!aiming()||stage)return
+   const why=game.locked(index)
+   if(why){message(why);return}
+   game.club=index;refresh()
+ }
  $('clubs').firstElementChild!.append(button)
  return button
 })
@@ -195,6 +200,8 @@ function refresh(){
    button.classList.toggle('active',index===game.club)
    button.setAttribute('aria-pressed',String(index===game.club))
    button.disabled=!!stage
+   button.classList.toggle('locked',!!game.locked(index))
+   button.setAttribute('aria-disabled',String(!!game.locked(index)))
  })
  // Only the club in use shows its reach.
  $('clubReach').textContent=game.club!==putter?Math.round(game.total(game.club))+' m':

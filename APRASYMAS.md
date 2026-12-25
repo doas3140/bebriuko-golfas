@@ -165,4 +165,5 @@ Pateris ne ant greeno siekia iki 25 m, galia įvertina lėtesnę žolę kelyje i
 - **Istorija:** kiekviena baigta duobutė, raundas ir nustatymai saugomi naršyklėje (`localStorage`, raktas `bebriuko-golfas`) ir atkuriami atvėrus žaidimą. Mygtukas „Rezultatai“ rodo rekordus, vidurkius ir paskutines duobutes.
 - **Paukštelių kalendorius:** 72 durelės – po vienas kiekvienai duobutei, už jų 72 skirtingi Lietuvos paukščiai. Paukštelis (birdie) atveria dureles, erelis paukštį nuauksuoja. Pritrūkus vieno smūgio pro plyšį žvilgčioja akys.
 - **Dovanos žaidime:** 3 paukšteliai – žvaigždžių uodega, 6 – kamuoliukas-burbuliukas, 10 – snygis, 18 – auksinis kamuoliukas, 36 – šiaurės pašvaistė, 72 – bebriuko karūna. Nustatymuose jas galima išjungti.
+- **Lazdos:** draiveris – tik pirmam duobutės smūgiui, iš smėlio – tik 9 geležinė arba sandas; kitos tuo metu papilkėja.
 - **Vėliava:** smūgiuojant ne nuo greeno vėliava lieka duobutėje. Kamuoliukas, pataikęs į kotą įprastu greičiu, įkrinta, o per stiprus atšoka (`npm run test:chips`).

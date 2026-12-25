@@ -85,6 +85,25 @@ for(const n of list){
    say(game.phase==='finished'&&game.strokes<=hole.par+4,tee+' '+game.strokes+' strokes: '+seen.join(' '))
    scores.push(game.strokes+(seen.some(s=>/[A-Z]{2}/.test(s))?'*':''))
  }
+ // Out of every bunker with the 9 iron or the sand wedge, the clubs allowed there.
+ let sand=0,stuck=0
+ for(const b of hole.bunkers)for(let i=0;i<8;i++){
+   const x=b.left+active.random()*(b.right-b.left),z=b.top+active.random()*(b.bottom-b.top)
+   if(surface(x,z)!=='bunkeris'||active.wooded(x,z)||active.out(x,z))continue
+   const game=new Round('yellow')
+   Object.assign(game.wind,{x:0,z:0});game.strokes=1;game.pos=onGround({x,z});game.prepare()
+   say([3,4].includes(game.club)&&[0,1,2,putter].every(c=>game.locked(c))&&!game.locked(3)&&!game.locked(4),'club in the sand')
+   sand++
+   for(let k=0;k<3&&game.phase!=='finished'&&game.terrain==='bunkeris';k++){
+     game.shoot(Math.min(1,Math.max(.35,game.remaining/game.reach)),0)
+     for(let t=0;t<900;t++){const e=game.update(.05);if(e==='rest'||e==='relief'||e==='ob'||e==='penalty'||e==='finished')break}
+   }
+   // Landing in the next bunker is bad luck, staying in this one is a fault.
+   if(game.phase!=='finished'&&b.contains(game.pos.x,game.pos.z))stuck++
+ }
+ say(!stuck,stuck+' of '+sand+' not out of the sand in three')
+ const drive=new Round('yellow');say(!drive.locked(0),'driver on the tee')
+ drive.strokes=1;drive.prepare();say(drive.locked(0)&&drive.club!==0,'driver after the first stroke')
  // Balls dropped anywhere come to rest or meet a hazard; none sink.
  let moving=0
  for(let i=0;i<120;i++){
@@ -97,7 +116,7 @@ for(const n of list){
  }
  say(!moving,moving+' balls never settle')
  console.log(n,'par',hole.par,'strokes',scores.join(' '),'· card/real',(['white','yellow','red'] as Tee[]).map(k=>hole[k]+'/'+Math.round(distance(hole.tees[k]))).join(' '),
-   '· bunkers',dips.length,dips.map(d=>d.toFixed(1)).join(' '),'· drops',drops,far.toFixed(0)+' m · trees',active.trees.length,'· highest',Math.round(Math.max(...hole.bunkers.length?[terrain(from.x,from.z)]:[0])*10)/10,((performance.now()-t0)/1000).toFixed(1)+'s')
+   '· bunkers',dips.length,dips.map(d=>d.toFixed(1)).join(' '),'· drops',drops,far.toFixed(0)+' m · trees',active.trees.length,'· sand',stuck+'/'+sand,'· highest',Math.round(Math.max(...hole.bunkers.length?[terrain(from.x,from.z)]:[0])*10)/10,((performance.now()-t0)/1000).toFixed(1)+'s')
 }
 }
 if(problems.length){console.log('\nPROBLEMS\n'+problems.join('\n'));process.exitCode=1}

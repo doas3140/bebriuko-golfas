@@ -163,3 +163,5 @@ td.gold{color:var(--gold);font-weight:800}td.under{color:#ff8d86;font-weight:800
 @media(max-aspect-ratio: 94/100){
  main #roundLine{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(max(5vh,var(--pad)) + clamp(46px,7.4vh,76px) + 9px);margin:0;white-space:nowrap}
 }
+/* Clubs that may not be used from this lie. */
+#clubs .locked,#clubs .locked:disabled{opacity:.3;filter:grayscale(1);color:#9aa8a4}

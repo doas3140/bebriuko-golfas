@@ -75,22 +75,11 @@ export class Round{
    }
    return hole.pin
  }
- private sandClub(){
-   if(this.remaining<60)return putter-1
-   const pit=hole.bunkers.find(b=>b.contains(this.pos.x,this.pos.z))!
-   for(let index=0;index<putter-1;index++){
-     const shot=new Ball(this.pos,index,this.aim,1,0)
-     // Require a ball diameter of daylight by the lip, ramping up
-     // from zero at launch. Continue across the raised grass fringe.
-     for(let step=0;step<480;step++){
-       if(shot.step(stepTime,this.wind)||shot.rolling)break
-       const {x,y,z}=shot.p
-       const clearance=Math.min(2*radius,distance(this.pos,shot.p)*.06)
-       if(y-height(x,z)-radius<clearance)break
-       if(!pit.covers(x,z))return index
-     }
-   }
-   return putter-1
+ // Why a club cannot be used here: only the 9 iron and the sand wedge play
+ // out of a bunker and the driver is for the first stroke of the hole.
+ locked(index:number){
+   if(this.terrain==='bunkeris'&&index!==putter-1&&index!==putter-2)return 'Iš smėlio – tik devynkė arba sandas'
+   if(index===0&&this.strokes)return 'Draiveris – tik pirmam smūgiui'
  }
  autoClub(){
    if(this.terrain==='greenas'){
@@ -99,13 +88,19 @@ export class Round{
      this.pace=pace;this.aim=aim
      return
    }
-   this.club=0
-   while(this.club<putter-1&&this.total(this.club+1,green)>=this.remaining-3)this.club++
    const sand=this.terrain==='bunkeris'
-   const target=sand?hole.pin:this.target()
+   this.club=sand?putter-2:this.strokes?1:0
+   while(this.club<putter-1&&this.total(this.club+1,green)>=this.remaining-3)this.club++
+   const target=this.target()
    const bearing=Math.atan2(target.x-this.pos.x,this.pos.z-target.z)
    this.aim=bearing
-   if(sand){this.club=this.sandClub();return}
+   // The 9 iron only where it carries the lip of this bunker.
+   if(sand&&this.club===putter-2){
+     const shot=new Ball(this.pos,this.club,bearing,Math.min(1,this.remaining/this.reach)**(1/response[this.club]),0)
+     let end
+     for(let i=0;i<4800&&!end;i++)end=shot.step(stepTime,this.wind)
+     if(end!=='cup'&&(end!=='rest'||surface(shot.p.x,shot.p.z)==='bunkeris'))this.club=putter-1
+   }
    if(this.remaining<60)return
    // Check actual runout with wind, slopes and hazards. Try a shorter
    // club too if a full swing would roll through the landing area.
