@@ -1,6 +1,6 @@
 import {Ball,radius,clubs,lie,onGround,putter,stepTime} from '../physics/ball'
-import {putt,readGreen} from './putting'
-import {relief,route,height,distance,hole,surface,margin,type Point,type Tee} from '../course/active'
+import {bump,putt,readGreen} from './putting'
+import {relief,route,height,distance,hole,surface,wooded,type Point,type Tee} from '../course/active'
 
 // Full-shot rollout on level fairway and green, in club order.
 const fairway=[28.4,15.8,9.4,4.3,.9]
@@ -34,7 +34,7 @@ export class Round{
    return (clubs[index].carry+roll[index])*lie[this.terrain]
  }
  get reach(){
-   if(this.club===putter)return this.terrain==='greenas'?Math.max(2,this.remaining*1.6):10
+   if(this.club===putter)return this.terrain==='greenas'?Math.max(2,this.remaining*1.6):25
    return this.total(this.club,this.remaining<=this.total(this.club,green)+3?green:fairway)
  }
  // The 9 iron can be swung past full, 90 m up to 100 m, to bridge the gap
@@ -58,7 +58,7 @@ export class Round{
      for(let i=1;i<20;i++){
        const t=i/20
        const x=this.pos.x+(q.x-this.pos.x)*t,z=this.pos.z+(q.z-this.pos.z)*t
-       if(margin(x,z)>-2&&4*t*(1-t)*23<16)return false
+       if(wooded(x,z)&&4*t*(1-t)*23<16)return false
      }
      return true
    }
@@ -129,7 +129,7 @@ export class Round{
  shotError(error:number){return this.club===putter?error*.22:error}
  shoot(power:number,error:number){
    this.shotTime=0;this.elapsed=0;this.phase='swing'
-   this.ball=this.club===putter?putt(this.pos,this.aim,this.reach*power,this.shotError(error)):
+   this.ball=this.club===putter?putt(this.pos,this.aim,this.terrain==='greenas'?this.reach*power:bump(this.pos,this.aim,this.reach*power),this.shotError(error)):
      new Ball(this.pos,this.club,this.aim,power**(1/response[this.club]),error)
  }
  update(dt:number){
@@ -144,7 +144,7 @@ export class Round{
    this.elapsed+=dt
    if(this.phase==='splash'){
      if(this.elapsed<.75)return
-     this.pos=onGround(relief(this.ball.entry!))
+     this.pos=onGround(relief(this.ball.entry!,this.pos))
      this.ball=undefined
      this.prepare()
      return 'relief'
@@ -159,9 +159,9 @@ export class Round{
      // identical fixed steps, independent of the display frame rate.
      const close=distance(this.ball.p)<.37&&this.ball.p.y<.3
      // A nearly stationary ball can creep over the lip for several
-     // seconds. Compress only this part of playback on the new layouts.
+     // seconds. Compress only this part of playback.
      const cup=this.ball.cupMotion
-     const creeping=hole.n!==10&&cup&&!cup.exit&&this.ball.v.lengthSq()<.0004
+     const creeping=cup&&!cup.exit&&this.ball.v.lengthSq()<.0004
      const frame=creeping?stepTime/8:close?stepTime*4:stepTime
      if(this.elapsed<frame)break
      this.elapsed-=frame

@@ -110,58 +110,22 @@ Atsisiųsta į `reference/wolfgolf/` (tik nuoroda modeliavimui, į žaidimą ne�
 - `WolfGolfLinks-hole-10-v6.jpg` — 10-osios duobutės planas;
 - `WolfGolfLinks-course-map-2026-v7.jpg` — aikštyno žemėlapis.
 
-## 12. Pirmoji duobutė: Nr. 10
+## 12. Visas aikštynas: 18 duobučių viename žemėlapyje
 
-Pirmoji sumodeliuota duobutė yra 10-oji. Dabar galima sužaisti 10–12 duobutes iš eilės.
+Visos 18 duobučių yra vienas bendras reljefas (1300 × 1370 m, vienas metras žaidime = vienas metras tikrovėje).
+Kiekviena duobutė – langas į tą patį žemėlapį, todėl matosi gretimos duobutės, klubo pastatas, kelias ir upelis.
+Meniu mygtukas „Laukas“ atveria bendrą žemėlapį, kuriame pasirenkama pradinė duobutė; toliau žaidžiama iki 18-osios.
 
-- **Par 5, HCP (S.I.) 6.** Ilgis iki greeno vidurio: baltas 530 m, geltonas 490 m, raudonas 395 m.
-- **Forma:** švelnus S. Nuo startų (pietryčiai) eina į šiaurės vakarus, ties ~300 m iki greeno
-  išsiplečia, viršuje lenkiasi į dešinę (šiaurės rytus) link greeno.
-- **Abi pusės apsodintos mišku** — tankus pušynas per visą ilgį.
-- **Ferveio bunkeriai:** ~263 m iki greeno (kairėje centre), ~183 m (centre, kairiau).
-- **Prie greeno:** du bunkeriai priekyje kairėje; žolynų / viržių (waste) plotai dešinėje,
-  ties ~150–200 m ir už greeno dešinėje.
-- **Greenas:** ovalus, 35 m gylio. 11-osios duobutės startas kairėje už greeno.
-- Atstumų žymos: 100 / 150 / 200 / 300 m.
+- **Reljefas:** valstybinis lazerinis skenavimas (2019 m., jau po aikštyno pastatymo), aukščiai kas 1 m, tarp jų glotni interpoliacija.
+- **Greenai, ferveiai, bunkeriai:** klubo planai, tiksliai uždėti ant ortofoto nuotraukos; bunkerių gylis išmatuotas (0,4–1 m).
+- **Startai:** ant tikrų starto aikštelių, kurios reljefe matosi kaip lygūs stačiakampiai.
+- **Medžiai:** vieta, aukštis ir lajos plotis iš skenavimo.
+- **Atstumai:** iškaboje – klubo kortelės, žaidimo metu – tikras tiesus atstumas iki vėliavos. 9–11 duobutėse kortelės skaičiai gerokai didesni, nes jos lenktos.
+- **Ribos:** balti kuoliukai pagal planus (4, 5, 6, 11), +1 ir smūgis kartojamas. Vanduo: +1, kamuoliukas padedamas ant to paties kranto, ne arčiau vėliavos. Miške galima žaisti; giliai miške – +1 ir smūgis kartojamas.
+- Σ rodo sužaistų duobučių skirtumą nuo par, po 18-osios – suvestinė.
 
-### 11 duobutė
-
-Par 4, SI 10. Nuo balto, geltono ir raudono startų atitinkamai 320, 305 ir 240 m.
-Miško apsuptas fervėjus suka dešinėn. Du smėlio bunkeriai yra ties 108 ir 66 m žymomis,
-trečias – prie greeno, greta apvalaus medžio. Fervėjuje auga pavienė pušis.
-Už greeno kairėje ribą žymi balti kuoliukai. Kamuoliukui išlėkus už ribų (OB),
-įskaitomas smūgis, pridedamas vienas baudos smūgis ir vėl mušama iš ankstesnės vietos.
-
-### 12 duobutė
-
-Par 3, SI 12. Startai už 145, 120 ir 100 m. Trys bunkeriai saugo greeną.
-Likus 23 m iki jo centro, žaidimo liniją įstrižai kerta upelis. Jis suka išilgai
-dešiniojo greeno krašto. Kairėje vandenį kerta medinis tiltelis.
-Kamuoliukui patekus į vandenį, pridedamas vienas baudos smūgis. Žaidimas tęsiamas
-nuo starto pusės kranto, ant lėkštos žolėtos vietos šalia paskutinio vandens ribos
-kirtimo taško. Nauja vieta negali būti arčiau duobutės nei tas taškas.
-Perskridus upelį ar nusileidus ant tiltelio bauda neskiriama.
-
-### Planai ir reljefas
-
-Formos perkeltos iš `reference/wolfgolf/WolfGolfLinks-hole-11-v7.jpg` ir
-`WolfGolfLinks-hole-12-v7.jpg`. Atstumai paimti iš `src/course/scorecard.json`.
-10 ir 11 duobučių ilgis matuojamas išilgai žaidimo linijos, 12-osios – tiesiai.
-Žaidimo metu rodomas tiesus atstumas nuo kamuoliuko iki vėliavėlės.
-
-Aukščių šaltinis – `reference/reljefas-11-12.md` (Copernicus DEM GLO-30, palyginta su
-EU-DEM). 11-osios startas miške pagal EU-DEM yra apie 126 m virš jūros lygio.
-Iki žemiausios vietos ties 55 % kelio nusileidžiama maždaug 8,1 m, paskui iki greeno
-pakylama 2,6 m. 12-ojoje nuo 115,9 m aukščio kalnelio leidžiamasi iki 112,8 m
-aukščio kranto. Vanduo apie metrą žemiau, greeno centras apie 113,3 m aukštyje.
-Tarp matavimo taškų aukštis kinta tolygiai, pridėta nedidelių žemės nelygumų.
-
-### Rezultatai
-
-Meniu pasirenkama pradinė duobutė. Užbaigus duobutę galima ją pakartoti arba
-pereiti prie kitos. Pakartojus skaičiuojamas naujausias rezultatas.
-Σ rodo užbaigtų duobučių smūgių skirtumą nuo par. Po 12-osios pateikiama sužaistų
-duobučių suvestinė.
+Šaltiniai, licencijos, tikslumas ir spėjimai: [reference/duomenys/README.md](reference/duomenys/README.md).
+Ankstesni apytiksliai aukščiai (`reference/reljefas-11-12.md`, `reference/reljefas-13.md`) nebenaudojami.
 
 ## 13. Paleidimas
 
@@ -171,7 +135,7 @@ Jokio serverio nereikia: ir žaidimas, ir modelių peržiūra veikia vien naršy
 
 ## 14. Bunkeriai
 
-Bunkeriai yra tikros, gilios duobės, bet ne su sienomis: švelniai išgaubtas dubuo, kurio **šonai padengti geltonu smėliu** iki pat žolės krašto. Krantai nuožulnūs (apie 25–35°), be velėnos sluoksnių ir stačių sienų. Gylis 1–3 m, kiek leidžia bunkerio plotis. Forma veikia ir vaizdą, ir fiziką.
+Bunkerių forma ir gylis – iš skenavimo (0,4–1 m). Pridėtas tik ~20 cm smėlio kraštas, kurio 1 m tinklelis neparodo. Forma veikia ir vaizdą, ir fiziką.
 
 ## 15. Riedėjimas
 
@@ -190,3 +154,7 @@ Upelio pusė pažymėta raudonais kuoliukais ir nendrėmis, nes nuo 12 duobutės
 Paukštelis (birdie): įmušus vienu smūgiu mažiau nei par, iš duobutės iššoka liepsnelė su kalėdine kepuraite, apsidairo, nuskrenda ir suka ratus aplink džiūgaujantį bebriuką (`src/render/bird.ts`).
 
 9 geležinė: visas smūgis 90 m, o patempus už 100 % (raudona matuoklio dalis) – iki 100 m. Kitos lazdos turi tik savo maksimumą.
+
+## 18. Pateris
+
+Pateris ne ant greeno siekia iki 25 m, galia įvertina lėtesnę žolę kelyje iki greeno.

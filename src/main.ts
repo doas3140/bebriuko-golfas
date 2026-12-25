@@ -4,7 +4,9 @@ import {Round} from './game/round'
 import {sound,unlock} from './game/sound'
 import {music} from './game/music'
 import {clubs,onGround,putter} from './physics/ball'
-import {active,courses,activate,stream,hole,centre,width,distance,type Tee} from './course/active'
+import {active,cards,activate,hole,distance,type Tee} from './course/active'
+import {map as course} from './course/map'
+import {overview} from './render/ground'
 
 const $=(id:string)=>document.getElementById(id)!
 const select=(id:string)=>$(id) as HTMLSelectElement
@@ -13,15 +15,66 @@ const canvas=$('course') as HTMLCanvasElement
 let view:Awaited<ReturnType<typeof world>>
 let loading=true
 const scores=new Map<number,number>()
-const delta=()=>Array.from(scores).reduce((sum,[n,v])=>sum+v-courses.find(c=>c.hole.n===n)!.hole.par,0)
+const delta=()=>Array.from(scores).reduce((sum,[n,v])=>sum+v-cards[n-1].par,0)
 const signed=(n:number)=>n>0?'+'+n:String(n)
 const picker=select('picker')
-for(const {hole:h} of courses)picker.add(new Option(h.n+' duobutė',String(h.n)))
+for(const h of cards)picker.add(new Option(h.n+' duobutė',String(h.n)))
 function teeLabels(){
- const h=courses[picker.selectedIndex].hole
+ const h=cards[picker.selectedIndex]
  for(const o of select('tee').options)o.text=o.text.split(' ·')[0]+' · '+h[o.value as Tee]+' m'
 }
 picker.onchange=teeLabels
+teeLabels()
+// The whole course on one map; tapping a flag picks that hole.
+const chart=$('chart')
+function openChart(){
+ if(!chart.childElementCount){
+   const {xs,zs}={xs:course.holes.flatMap(h=>h.route.map(p=>p[0])),zs:course.holes.flatMap(h=>h.route.map(p=>p[1]))}
+   const left=Math.min(...xs)-45,top=Math.min(...zs)-45,width=Math.max(...xs)+45-left,height=Math.max(...zs)+45-top
+   const canvas=document.createElement('canvas'),scale=1.5
+   canvas.width=width*scale;canvas.height=height*scale
+   const c=canvas.getContext('2d')!
+   c.scale(scale,scale);c.translate(-left,-top)
+   c.drawImage(overview(true),0,0)
+   c.lineJoin=c.lineCap='round';c.setLineDash([7,7]);c.lineWidth=2.6;c.strokeStyle='#fffbe6d9'
+   for(const h of course.holes){
+     c.beginPath();h.route.forEach(([x,z],i)=>i?c.lineTo(x,z):c.moveTo(x,z));c.stroke()
+   }
+   c.setLineDash([])
+   for(const h of course.holes)for(const [k,color] of [['white','#fff'],['yellow','#ffdc14'],['red','#f34643']] as const){
+     c.beginPath();c.arc(...h.tees[k],4,0,7);c.fillStyle=color;c.fill();c.lineWidth=1.2;c.strokeStyle='#123c28';c.stroke()
+   }
+   chart.style.aspectRatio=width+'/'+height
+   chart.append(canvas)
+   // Three greens lie side by side at the clubhouse: spread the numbers.
+   const spots=course.holes.map(h=>[...h.pin]),gap=70
+   for(let round=0;round<60;round++)for(const a of spots)for(const b of spots){
+     const x=b[0]-a[0],z=b[1]-a[1],d=Math.hypot(x,z)
+     if(a===b||d>=gap)continue
+     const k=(gap-d)/d/4
+     a[0]-=x*k;a[1]-=z*k;b[0]+=x*k;b[1]+=z*k
+   }
+   for(const h of course.holes){
+     const spot=spots[h.n-1]
+     const button=document.createElement('button'),{par,white}=cards[h.n-1]
+     button.textContent=String(h.n)
+     button.setAttribute('aria-label',h.n+' duobutė, par '+par+', '+white+' m')
+     button.style.left=100*(spot[0]-left)/width+'%';button.style.top=100*(spot[1]-top)/height+'%'
+     button.onclick=()=>{picker.value=String(h.n);teeLabels();mark()}
+     chart.append(button)
+   }
+ }
+ mark()
+ dialog('chartBox').showModal()
+}
+function mark(){
+ const n=Number(picker.value),h=cards[n-1]
+ chart.querySelectorAll('button').forEach((b,i)=>b.classList.toggle('active',i===n-1))
+ $('chartPlay').textContent='Žaisti '+n+' duobutę · Par '+h.par+' · '+h[select('tee').value as Tee]+' m'
+}
+$('chartOpen').onclick=openChart
+$('chartClose').onclick=()=>dialog('chartBox').close()
+$('chartPlay').onclick=()=>{dialog('chartBox').close();scores.clear();start()}
 let intro=0,reactionTime=0
 let reaction:'Celebrate'|'Sad'|undefined
 let previousDistance=0
@@ -60,7 +113,7 @@ function refresh(){
  })
  // Only the club in use shows its reach.
  $('clubReach').textContent=game.club!==putter?Math.round(game.total(game.club))+' m':
-   (putting()?'⚑ '+paceLabel(game.pace):'10')+' m'
+   (putting()?'⚑ '+paceLabel(game.pace):'25')+' m'
  $('meter').classList.toggle('putting',putting())
  $('meter').style.setProperty('--pace',100*game.pace/game.reach+'%')
  $('hit').textContent=dragMode()?'↑ Tempk ir paleisk':['Pradėti','Jėga','Tikslumas'][stage]
@@ -70,17 +123,17 @@ function refresh(){
 function message(text:string,seconds=2){
  $('message').textContent=text;notice=seconds;$('message').hidden=false
 }
-async function start(home=false,course=courses[picker.selectedIndex]){
+async function start(home=false,n=Number(picker.value)){
  if(loading)return
  dialog('settings').close();dialog('result').close()
  if(!home)music(unlock())
- if(course!==active){
+ if(n!==hole.n){
    loading=true
    $('loading').hidden=false
    await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
    const renderer=view.renderer
    view.dispose()
-   activate(course)
+   activate(n)
    try{
      view=await world(canvas,renderer)
      view.warm()
@@ -105,8 +158,8 @@ function skip(){
  refresh()
 }
 $('play').onclick=()=>{scores.clear();start()}
-$('again').onclick=()=>{scores.delete(hole.n);start(false,active)}
-$('next').onclick=()=>start(false,courses[courses.indexOf(active)+1])
+$('again').onclick=()=>{scores.delete(hole.n);start(false,hole.n)}
+$('next').onclick=()=>{picker.value=String(hole.n%18+1);teeLabels();start()}
 $('home').onclick=$('back').onclick=()=>start(true)
 document.querySelectorAll('.settings').forEach(button=>button.addEventListener('click',()=>{
  hold=stage=0;pointer=null
@@ -214,23 +267,25 @@ function labels(){
    if(text==='stake'){span.textContent='';span.className='stake'}
    layer.append(span)
  }
- hole.markers.forEach((m,i)=>{
-   const x=centre(m)+(innerWidth>innerHeight?-width(m)-20:width(m)+28)
-   label({x:hole.n===10?x:x+(innerWidth>innerHeight?12:-14),z:hole.stations[i].z},m+' m')
+ hole.marks.forEach(m=>{
+   const {left,right}=m
+   label({x:Math.max(left.x,right.x)+13,z:left.x>right.x?left.z:right.z},m.m+' m')
  })
  if(active.stakes){
-   const [a,b]=active.stakes
-   for(let i=0;i<=12;i++)label({x:a.x+(b.x-a.x)*i/12,z:a.z+(b.z-a.z)*i/12},'stake')
+   active.stakes.slice(1).forEach((b,j)=>{
+     const a=active.stakes![j],n=Math.max(1,Math.round(Math.hypot(b.x-a.x,b.z-a.z)/20))
+     for(let i=j?1:0;i<=n;i++)label({x:a.x+(b.x-a.x)*i/n,z:a.z+(b.z-a.z)*i/n},'stake')
+   })
  }
- if(stream)label({x:-17,z:23},'23 m')
- label({x:stream?-20:innerWidth>innerHeight?-32:-36,z:0},'⚑ '+hole.n)
+ for(const {m,x,z} of hole.water)label({x:x-13,z},m+' m')
+ label({x:-22,z:0},'⚑ '+hole.n)
  label(game.pos,'')
 }
 function result(){
  const n=game.strokes-hole.par
  $('rank').textContent=['Albatrosas','Erelis','Paukštelis','Par','Bogis','Dvigubas bogis','Trigubas bogis'][n+3]??(n<0?'Vienu smūgiu!':'+'+n)
  scores.set(hole.n,game.strokes)
- const end=active===courses.at(-1)
+ const end=hole.n===18
  $('heading').textContent=hole.n+' duobutė · Par '+hole.par+' · '+game.strokes+' sm.'
  $('next').hidden=end
  $('again').textContent='Kartoti duobutę'
@@ -265,7 +320,7 @@ function frame(now:number){
  if(event){
    if(event==='hit'||event==='cup')sound(event)
    if(event==='cup'&&game.birdie)sound('bird')
-   if(event==='water')message('Upelis · +1 · Kamuoliukas krante',3)
+   if(event==='water')message('Vanduo · +1 · Kamuoliukas krante',3)
    if(event==='ob')message('Už ribų · +1 · Kartok smūgį',3)
    if(event==='penalty')message('Miškas · +1 baudos smūgis',3)
    if(event==='finished'){

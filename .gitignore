@@ -4,3 +4,8 @@ __pycache__/
 *.log
 # Golfo klubo planai: autorių teisės priklauso klubui, viešai nekeliame.
 reference/wolfgolf/
+
+# Dideli pirminiai duomenys: žr. reference/duomenys/README.md
+reference/duomenys/lidar/
+reference/duomenys/ortofoto/
+reference/duomenys/darbas/

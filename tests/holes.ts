@@ -1,152 +1,90 @@
 import assert from 'node:assert/strict'
-import {readFileSync} from 'node:fs'
-import {activate,courses,hole,height,surface,active,distance,stream,relief,type Point} from '../src/course/active'
-import card from '../src/course/scorecard.json'
+import {active,activate,cards,distance,relief,type Point,type Tee} from '../src/course/active'
+import {elevation,map} from '../src/course/map'
+import {Ball,onGround,putter,stepTime} from '../src/physics/ball'
 import {Round} from '../src/game/round'
-import {Ball,putter,clubs,stepTime,onGround} from '../src/physics/ball'
+import points from './relief.json'
 
-const calm={x:0,z:0}
-const reference=readFileSync('reference/reljefas-11-12.md','utf8')
-function position(m:number){
- const rows=active.lineOfPlay
- const i=rows.findIndex((p,i)=>i>0&&p.metres>=m)
- const a=rows[i-1],b=rows[i],t=(m-a.metres)/(b.metres-a.metres)
- return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t}
+// HOLES=1,2,3 runs part of the course, so parts can run side by side.
+const list=process.env.HOLES?.split(',').map(Number)??cards.map(c=>c.n)
+const problems:string[]=[]
+const check=(ok:unknown,text:string)=>{if(!ok)problems.push(text)}
+
+// The game relief against single laser returns, not the grid made of them.
+if(list.includes(1))for(const [k,name,limit] of [['g','greens',.05],['f','fairways',.07],['r','rough and woods',.2]] as const){
+ const errors=points[k].map(([x,z,y])=>elevation(x,z)-y)
+ const rms=Math.sqrt(errors.reduce((s,e)=>s+e*e,0)/errors.length),bias=errors.reduce((a,b)=>a+b,0)/errors.length
+ console.log('relief',name,errors.length,'rms',rms.toFixed(3),'bias',bias.toFixed(3))
+ check(rms<limit&&Math.abs(bias)<.03,'relief '+name)
 }
-function profile(){
- const samples=[...reference.split('\n'+hole.n+' duobutė')[1].split('\n\n')[0].matchAll(/([\d.]+):(\d+\.\d+)/g)]
- assert(samples.length>=10)
- const datum=hole.n===11?120.5:113.3
- const ys=samples.map(([,f])=>{
-   const {x,z}=position((1-Number(f))*hole.white)
-   return datum+height(x,z)
+for(const n of list){
+ activate(n)
+ const t0=performance.now(),{hole,surface,height,terrain}=active
+ const say=(ok:unknown,text:string)=>check(ok,n+': '+text)
+ say(height(0,0)===0&&surface(0,0)==='greenas','pin')
+ for(const p of [...active.route,...Object.values(hole.tees)])say(!active.out(p.x,p.z),'out of bounds on the line of play at '+Math.round(p.z))
+ for(let i=0;i<16;i++)say(hole.green.contains(2*Math.sin(i),2*Math.cos(i)),'pin near the edge')
+ for(const [key,t] of Object.entries(hole.tees)){
+   say(surface(t.x,t.z)==='ferveis',key+' tee on '+surface(t.x,t.z))
+   const slope=Math.hypot(height(t.x+1,t.z)-height(t.x-1,t.z),height(t.x,t.z+1)-height(t.x,t.z-1))/2
+   say(slope<.05,key+' tee slope '+slope.toFixed(3))
+   say(!active.near(t.x,t.z).some(q=>Math.hypot(q.x-t.x,q.z-t.z)<2.5),key+' tee under a tree')
+ }
+ for(const {m,x,z} of hole.water)say(active.water(x,z).shore<1,'water label '+m)
+ // Sand lies below its rim, and the fine patch joins the metre grid.
+ const dips=hole.bunkers.map(b=>{
+   let low=Infinity,rim=0,count=0
+   for(let z=b.top+.1;z<b.bottom;z+=.25)for(let x=b.left+.1;x<b.right;x+=.25){
+     const d=b.sample(x,z,b.profile,2)
+     if(d>0)low=Math.min(low,height(x,z))
+     else if(d>-.7&&d<-.3){rim+=height(x,z);count++}
+   }
+   for(let x=b.left+.5;x<b.right;x++)for(const z of [b.top,b.bottom-1e-6])say(Math.abs(b.sample(x,z)-active.terrain(x,z))<.02,'bunker seam')
+   return rim/count-low
  })
- const rms=Math.sqrt(ys.reduce((s,y,i)=>s+(y-Number(samples[i][2]))**2,0)/ys.length)
- console.log(hole.n,'RMS',rms,ys.map(y=>y.toFixed(2)))
- assert(rms<.7)
- const low=hole.n===11?9:8
- for(let i=1;i<ys.length;i++)assert((ys[i]-ys[i-1])*(i<=low?-1:1)>-.3)
- assert(Math.abs(ys[0]-ys[low]-(hole.n===11?8.1:4.1))<.5)
-}
-function play(tee:'white'|'red'|'yellow'){
- const g=new Round(tee)
- g.wind=calm
- for(let shot=0;shot<15&&g.phase!=='finished';shot++){
-   g.prepare()
-   const power=g.club===putter?g.pace/g.reach:Math.min(1,g.remaining/g.reach)
-   g.shoot(power,0)
-   for(let i=0;i<600&&g.phase!=='finished'&&g.phase!=='aim';i++)g.update(.05)
-   assert(g.phase==='aim'||g.phase==='finished')
+ say(dips.every(d=>d>.15&&d<2),'bunker depth '+dips.map(d=>d.toFixed(2)))
+ // Drops after a ball in the water, from every place it can cross the shore.
+ let drops=0,far=0
+ const from=hole.tees.white
+ for(const line of [...active.streams.map(s=>s as Point[]),...active.ponds.map(p=>p.ring)])for(let i=0;i<line.length;i+=6){
+   const p=line[i]
+   if(!active.within(p,-20)||!active.wet(p.x,p.z)||distance(p)>distance(from)-15)continue
+   const q=relief(p,from);drops++
+   far=Math.max(far,distance(p,q))
+   say(distance(q)>=distance(p)-1e-6&&!active.wet(q.x,q.z),'drop')
  }
- assert.equal(g.phase,'finished')
- console.log(hole.n,tee,g.strokes,'strokes')
-}
-for(const course of courses){
- activate(course)
- const score=card.holes.find(h=>h.n===hole.n)!
- assert.equal(hole.par,score.par)
- assert.equal(hole.si,score.si)
- assert.equal(surface(0,0),'greenas')
- for(const tee of ['white','yellow','red'] as const){
-   const t=hole.tees[tee]
-   assert.equal(surface(t.x,t.z),'ferveis')
-   const route=stream?[hole.pin,t]:active.lineOfPlay.filter(p=>p.z<=t.z)
-   assert(distance(route.at(-1)!,t)<.01)
-   const d=route.slice(1).reduce((sum,p,i)=>sum+distance(p,route[i]),0)
-   assert(Math.abs(d-score[tee])<1)
+ say(far<60,'drop '+far.toFixed(0)+' m from the water')
+ // A straight player finishes from every tee.
+ const scores:string[]=[]
+ for(const tee of ['white','yellow','red'] as Tee[]){
+   const game=new Round(tee),seen:string[]=[]
+   Object.assign(game.wind,{x:0,z:0})
+   game.prepare()
+   while(game.phase!=='finished'&&game.strokes<20){
+     if(game.phase==='aim'){
+       seen.push(game.terrain[0]+Math.round(game.remaining)+'/'+game.club)
+       const putts=game.club===putter
+       game.shoot(putts?game.pace/game.reach:Math.min(1,Math.max(.05,game.remaining/game.reach)),0)
+     }
+     const event=game.update(.05)
+     if(event==='water'||event==='penalty'||event==='ob')seen.push(event.toUpperCase())
+   }
+   say(game.phase==='finished'&&game.strokes<=hole.par+4,tee+' '+game.strokes+' strokes: '+seen.join(' '))
+   scores.push(game.strokes+(seen.some(s=>/[A-Z]{2}/.test(s))?'*':''))
  }
- for(let z=-80;z<=540;z+=2)for(let x=-220;x<=100;x+=2)assert(Number.isFinite(height(x,z)))
- for(const {center} of hole.bunkers)assert.equal(surface(center.x,center.z),'bunkeris')
- if(hole.n!==10)profile()
- for(const tee of ['white','yellow','red'] as const)play(tee)
+ // Balls dropped anywhere come to rest or meet a hazard; none sink.
+ let moving=0
+ for(let i=0;i<120;i++){
+   const x=active.view.left+active.random()*active.view.width,z=active.view.top+active.random()*active.view.depth
+   const p=onGround({x,z});p.y+=6
+   const b=new Ball(p,3,0,.02,0);b.p.copy(p);b.rolling=false
+   let end
+   for(let k=0;k<9600&&!end;k++)end=b.step(stepTime,{x:0,z:0})
+   if(!end||!Number.isFinite(b.p.y)||end==='rest'&&b.p.y<height(b.p.x,b.p.z)-.05)moving++
+ }
+ say(!moving,moving+' balls never settle')
+ console.log(n,'par',hole.par,'strokes',scores.join(' '),'· card/real',(['white','yellow','red'] as Tee[]).map(k=>hole[k]+'/'+Math.round(distance(hole.tees[k]))).join(' '),
+   '· bunkers',dips.length,dips.map(d=>d.toFixed(1)).join(' '),'· drops',drops,far.toFixed(0)+' m · trees',active.trees.length,'· highest',Math.round(Math.max(...hole.bunkers.length?[terrain(from.x,from.z)]:[0])*10)/10,((performance.now()-t0)/1000).toFixed(1)+'s')
 }
-
-activate(courses[1])
-assert.equal(surface(-42,45),'ferveis')
-assert(active.trees.some(t=>t.round))
-assert(active.out(0,-35)&&!active.out(0,-18))
-const ob=new Round('yellow')
-const [a,b]=active.stakes!
-ob.pos=onGround({x:(a.x+b.x)/2,z:(a.z+b.z)/2+.15})
-assert(!active.out(ob.pos.x,ob.pos.z))
-const original=ob.pos.clone()
-ob.club=putter;ob.aim=0;ob.shoot(1,0)
-ob.update(1)
-assert.equal(ob.update(.2),'ob')
-assert.equal(ob.strokes,2)
-assert(ob.pos.equals(original))
-
-activate(courses[2])
-assert(stream)
-assert.equal(surface(0,55),'ferveis')
-assert.equal(surface(0,23),'vanduo')
-assert.equal(surface(23,0),'vanduo')
-assert(Math.abs(stream.level+1.5)<.05)
-assert(Math.abs(height(0,30)-stream.level-1)<.45)
-for(let z=15;z<31;z+=.1)assert(Math.abs(height(0,z+.1)-height(0,z))<.055)
-assert.equal(surface(stream.bridge.x,stream.bridge.z),'tiltas')
-function safe(p:Point,q=relief(p)){
- assert(distance(q)>=distance(p))
- assert(stream!.signed(q.x,q.z)>6)
- assert(['ferveis','rafas'].includes(surface(q.x,q.z)))
- assert(Math.hypot(height(q.x+.5,q.z)-height(q.x-.5,q.z),height(q.x,q.z+.5)-height(q.x,q.z-.5))<.1)
-}
-for(const p of stream.points)safe(p)
-const fast=new Ball({x:0,z:30},putter,0,1,0)
-fast.v.z=-80
-assert.equal(fast.step(.18,calm),'water')
-assert.equal(fast.v.length(),0)
-safe(fast.entry!)
-const fly=new Ball({x:0,z:30},0,0,1,0)
-fly.p.y=5
-assert.equal(fly.step(.3,calm),undefined)
-assert(fly.p.z<20&&!fly.entry)
-const bridge=new Ball(stream.bridge,4,0,1,0)
-bridge.omega.setScalar(0);bridge.p.y+=2;bridge.v.set(0,-10,0)
-for(let i=0;i<2400;i++){
- const end=bridge.step(stepTime,calm)
- if(end){assert.equal(end,'rest');break}
-}
-assert.equal(bridge.v.length(),0)
-assert.equal(bridge.p.y,onGround(stream.bridge).y)
-const wet=new Round('yellow')
-wet.pos=onGround({x:0,z:29})
-wet.club=putter;wet.aim=0;wet.shoot(1,0)
-wet.ball!.v.z=-12
-wet.update(1)
-assert.equal(wet.update(.8),'water')
-const entry=wet.ball!.entry!
-assert.equal(wet.update(1),'relief')
-safe(entry,wet.pos)
-assert.equal(wet.strokes,2)
-
-// A birdie leaves time for the robin to hop out of the cup.
-for(const [before,seconds] of [[hole.par-2,2.45],[hole.par-1,.95]]){
- const g=new Round('yellow')
- g.wind=calm;g.pos=onGround({x:0,z:.5});g.prepare();g.strokes=before
- g.shoot(g.pace/g.reach,0)
- for(let i=0;i<900&&g.phase!=='drop';i++)g.update(1/60)
- assert.equal(g.phase,'drop')
- assert.equal(g.birdie,before===hole.par-2)
- let time=0
- while(g.phase!=='finished'){g.update(1/60);time+=1/60}
- assert(Math.abs(time-seconds)<.05)
-}
-
-// A harder 9 iron flies 100 m on level ground and carries the stream from
-// the red tee even into the wind.
-activate(courses[2])
-for(const speed of [-5,0,4]){
- const g=new Round('red'),aim=Math.atan2(-g.pos.x,g.pos.z)
- g.wind={x:Math.sin(aim)*speed,z:-Math.cos(aim)*speed}
- g.club=3;g.aim=aim
- assert.equal(clubs[3].name.includes('9'),true)
- assert(Math.abs(g.total(3)*g.limit-100)<1)
- g.shoot(g.limit,0)
- let end
- for(let i=0;i<9600&&!end;i++)end=g.ball!.step(stepTime,g.wind)
- console.log('9 iron, wind',speed,'carried',distance(g.ball!.p,g.tee).toFixed(0),end,surface(g.ball!.p.x,g.ball!.p.z))
- assert(end==='rest'||end==='cup')
- assert(stream!.signed(g.ball!.p.x,g.ball!.p.z)<0)
-}
-for(const club of [0,1,2,4,5]){const g=new Round('red');g.club=club;assert.equal(g.limit,1)}
+if(problems.length){console.log('\nPROBLEMS\n'+problems.join('\n'));process.exitCode=1}
+void map

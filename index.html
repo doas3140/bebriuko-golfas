@@ -23,7 +23,7 @@
  <section>
  <div class="brand"><img src="/logo.svg" alt="Bebriukas"></div>
  <h1>Bebriuko<br><em>kalėdinis</em><br>žaidimas</h1>
- <p>Wolf Golf Links <b>·</b> <select id="picker" aria-label="Pradinė duobutė"></select></p>
+ <p>Wolf Golf Links <b>·</b> <select id="picker" aria-label="Pradinė duobutė"></select> <button id="chartOpen"><svg><use href="#map"/></svg>Laukas</button></p>
  <div class="actions"><button id="play" class="primary"><span class="triangle"></span>Žaisti</button>
  <button class="settings" aria-label="Nustatymai"><svg><use href="#gear"/></svg></button></div>
  </section>
@@ -57,6 +57,7 @@
  <button class="primary" id="close">Gerai</button>
  <button id="home" hidden>Baigti ir grįžti į meniu</button>
 </dialog>
+<dialog id="chartBox"><h2>Wolf Golf Links</h2><div class="scroll"><div id="chart"></div></div><p class="credit">Reljefas: © Nacionalinė žemės tarnyba (CC BY 4.0) · © OpenStreetMap bendradarbiai</p><div class="actions"><button class="primary" id="chartPlay"></button><button id="chartClose">Uždaryti</button></div></dialog>
 <dialog id="result"><img src="/logo.svg" alt=""><p id="heading"></p><h2 id="rank"></h2><p id="total"></p><button class="primary" id="next">Kita duobutė</button><button id="again">Žaisti dar kartą</button><button id="back">Į meniu</button></dialog>
 <script type="module" src="/src/main.ts"></script>
 </body></html>

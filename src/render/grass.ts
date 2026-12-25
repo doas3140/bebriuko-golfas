@@ -1,20 +1,18 @@
 import * as T from 'three'
-import {height,surface,type Surface} from '../course/active'
+import {active,type Surface} from '../course/active'
 import {ballRadius,radius} from '../physics/ball'
 
 // The ball is drawn larger than life, so the grass uses the same scale:
 // 5 cm in the rough and 1 cm on the fairway, relative to a real ball.
 const tallest=.05*ballRadius/radius
-const length:Record<Surface,number>={tiltas:0,vanduo:0,rafas:1,miškas:1,viržiai:.9,ferveis:.2,greenas:0,bunkeris:0}
-export const left=-220,top=-80,width=320,depth=620
-const density=3
+const length:Record<Surface,number>={tiltas:0,vanduo:0,rafas:1,miškas:1,viržiai:.9,ferveis:.2,greenas:0,bunkeris:0,kelias:0}
+export const density=3
 
 // Fraction of the tallest grass, three samples per metre, softened so the
 // cut between fairway and rough has no steps.
-export function grassMap(){
- const w=width*density,h=depth*density,raw=new Uint8Array(w*h)
- for(let j=0;j<h;j++)for(let i=0;i<w;i++)
-   raw[j*w+i]=255*length[surface(left+(i+.5)/density,top+(j+.5)/density)]
+export function grassMap(kinds:Surface[],w:number,h:number){
+ const raw=new Uint8Array(w*h)
+ for(let i=0;i<raw.length;i++)raw[i]=255*length[kinds[i]]
  const map=new T.DataTexture(soften(raw,w,h,1),w,h,T.RedFormat)
  map.magFilter=map.minFilter=T.LinearFilter
  map.unpackAlignment=1
@@ -31,8 +29,9 @@ export function soften<A extends Uint8Array|Uint8ClampedArray>(data:A,w:number,h
  return out
 }
 function heightMap(){
+ const {left,top,width,depth}=active.view
  const w=width+1,h=depth+1,data=new Uint16Array(w*h)
- for(let j=0;j<h;j++)for(let i=0;i<w;i++)data[j*w+i]=T.DataUtils.toHalfFloat(height(left+i,top+j))
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++)data[j*w+i]=T.DataUtils.toHalfFloat(active.terrain(left+i,top+j))
  const map=new T.DataTexture(data,w,h,T.RedFormat,T.HalfFloatType)
  map.magFilter=map.minFilter=T.LinearFilter
  map.needsUpdate=true
@@ -75,6 +74,7 @@ export const turf={
 }
 
 export function grass(map:T.Texture,mask:T.Texture){
+ const {left,top,width,depth}=active.view
  const span=26,tufts=16000,blades=6
  // Fixed sequence: the lawn looks the same on every visit.
  let seed=7
@@ -106,7 +106,7 @@ export function grass(map:T.Texture,mask:T.Texture){
    `+shader.vertexShader.replace('#include <begin_vertex>',`
      // Wrap a fixed field around the player, so tufts never slide.
      vec2 spot=middle+mod(tuft.xy-middle+${span/2}.,${span}.)-${span/2}.;
-     vec2 at=(spot-vec2(${left}.,${top}.))/vec2(${width}.,${depth}.);
+     vec2 at=(spot-vec2(${left.toFixed(1)},${top.toFixed(1)}))/vec2(${width}.,${depth}.);
      float tall=texture2D(grass,at).r;
      float away=distance(spot,middle);
      float size=${tallest.toFixed(4)}*tall*(.7+.55*tuft.z)*(1.-smoothstep(${(span*.33).toFixed(2)},${(span*.5).toFixed(2)},away));
@@ -116,7 +116,7 @@ export function grass(map:T.Texture,mask:T.Texture){
      vec2 p=mat2(c,s,-s,c)*position.xz*mix(.6,1.25,tall);
      p+=position.y*position.y*size*(vec2(s,c)*.35+.13*sin(time*1.7+spot*.8));
      vec3 transformed=vec3(spot.x+p.x,0.,spot.y+p.y);
-     vec2 texel=(transformed.xz-vec2(${left}.,${top}.)+.5)/vec2(${width+1}.,${depth+1}.);
+     vec2 texel=(transformed.xz-vec2(${left.toFixed(1)},${top.toFixed(1)})+.5)/vec2(${width+1}.,${depth+1}.);
      transformed.y=texture2D(ground,texel).r+position.y*size-.004;
      if(size<.004)transformed=vec3(0.,-900.,0.);
      vec3 base=texture2D(turfColor,vec2(at.x,1.-at.y)).rgb;

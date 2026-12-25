@@ -1,6 +1,6 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
-import {hole,height,centre,width,type Tee} from '../course/active'
+import {active,hole,height,type Tee} from '../course/active'
 import {putter} from '../physics/ball'
 
 function node(root:T.Object3D,name:string){
@@ -157,13 +157,17 @@ export async function assets(){
  }
  const pin=prop('Flag',hole.pin.x,hole.pin.z)
  for(const side of [-1,1]){
-   hole.markers.forEach((m,i)=>prop('DistanceMarker_'+m,centre(m)+side*(width(m)+1),hole.stations[i].z))
+   for(const {m,left,right} of hole.marks)if(m<400){
+     const {x,z}=side<0?left:right
+     if(!active.wet(x,z))prop('DistanceMarker_'+m,x,z)
+   }
    for(const [key,t] of Object.entries(hole.tees)){
-     prop('TeeMarker_'+key[0].toUpperCase()+key.slice(1),t.x+3*side,t.z)
+     // Square to the first leg of the hole.
+     const to=active.toward(t),l=Math.hypot(to.x-t.x,to.z-t.z)
+     prop('TeeMarker_'+key[0].toUpperCase()+key.slice(1),t.x-2.3*side*(to.z-t.z)/l,t.z+2.3*side*(to.x-t.x)/l)
    }
  }
- prop('XmasTree',18,-12).scale.setScalar(1.6)
- prop('XmasTree',-16,-19).scale.setScalar(1.28)
+ active.decor.forEach(({x,z},i)=>prop('XmasTree',x,z).scale.setScalar(i?1.6:1.28))
  const tree=new T.Group()
  prop('XmasTree',0,0,tree)
  prop('Gift_Red',-.55,.66,tree)

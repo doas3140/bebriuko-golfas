@@ -1,8 +1,20 @@
-import {distance,height,type Point} from '../course/active'
-import {Ball,clubs,greenDrag,onGround,putter,stepTime} from '../physics/ball'
+import {distance,height,surface,type Point} from '../course/active'
+import {Ball,clubs,greenDrag,rollDrag,onGround,putter,stepTime} from '../physics/ball'
 
 export function putt(start:Point,aim:number,metres:number,error=0){
  return new Ball(start,putter,aim,Math.sqrt(metres*(1-.12*Math.abs(error))/clubs[putter].carry),error)
+}
+
+// From off the green: the green roll with the same starting speed as a
+// ball needs to cover these metres over the slower grass on the way.
+export function bump(start:Point,aim:number,metres:number){
+ let sum=0
+ for(let d=.125;d<metres;d+=.25){
+   const s=surface(start.x+d*Math.sin(aim),start.z-d*Math.cos(aim))
+   sum+=rollDrag(s)*Math.min(.25,metres-d+.125)
+ }
+ // A firm putt is about 8 m/s. Long grass takes the rest.
+ return Math.min(32/greenDrag,sum/greenDrag)
 }
 
 const calm={x:0,z:0}

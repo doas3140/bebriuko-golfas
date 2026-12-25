@@ -1,4 +1,4 @@
-import type {Point} from './plan'
+import type {Point} from './map'
 
 export const resolution=8 // samples per metre
 const clamp=(t:number)=>Math.max(0,Math.min(1,t))
@@ -23,8 +23,10 @@ function inset(points:Point[],x:number,z:number){
  return Math.sqrt(best)*(inside?1:-1)
 }
 
-export function bunker(depth:number,outline:Point[],base:(x:number,z:number)=>number){
- const points=round(round(outline))
+// The survey already holds the hollow. Only the crisp drop from the turf to
+// the sand, narrower than its one metre grid, is added along the outline.
+export function bunker(outlines:Point[][],base:(x:number,z:number)=>number){
+ const rings=outlines.map(round),points=rings.flat()
  const xs=points.map(p=>p.x),zs=points.map(p=>p.z)
  const left=Math.floor(Math.min(...xs))-2,right=Math.ceil(Math.max(...xs))+2
  const top=Math.floor(Math.min(...zs))-2,bottom=Math.ceil(Math.max(...zs))+2
@@ -35,7 +37,7 @@ export function bunker(depth:number,outline:Point[],base:(x:number,z:number)=>nu
  // rounded trough even along the medial axis of a narrow bend.
  const distances=new Float32Array(cols*rows)
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++)
-   distances[j*cols+i]=inset(points,left+i/resolution,top+j/resolution)
+   distances[j*cols+i]=Math.max(...rings.map(r=>inset(r,left+i/resolution,top+j/resolution)))
  const width=resolution*1.5
  const kernel=Array.from({length:2*width+1},(_,i)=>Math.exp(-.5*((i-width)/(.58*resolution))**2))
  for(const step of [1,cols]){
@@ -53,17 +55,12 @@ export function bunker(depth:number,outline:Point[],base:(x:number,z:number)=>nu
  }
  // Distance inside the rim and normalized depth for contour shading.
  const profile=new Float32Array(cols*rows*2)
- const bearing=Math.atan2(-center.x,-center.z)
  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
    const k=j*cols+i,x=left+i/resolution,z=top+j/resolution
-   const front=(x-center.x)*Math.sin(bearing)-(z-center.z)*Math.cos(bearing)
-   const d=distances[k]
-   const run=depth/(.38+.034*Math.tanh(front/3))
-   const lip=.115
-   const drop=d<0?-lip*smooth(1+d/.82):depth*smooth(d/run)-lip
-   heights[k]=base(x,z)-drop
+   const d=distances[k],lip=.045
+   heights[k]=base(x,z)-(d<0?-lip*smooth(1+d/.82):.19*smooth(d/.55)-lip)
    profile[2*k]=d
-   profile[2*k+1]=(drop+lip)/depth
+   profile[2*k+1]=smooth(d/2.6)
  }
  function covers(x:number,z:number,pad=0){
    return x>=left-pad&&x<right+pad&&z>=top-pad&&z<bottom+pad
@@ -84,5 +81,5 @@ export function bunker(depth:number,outline:Point[],base:(x:number,z:number)=>nu
    return {x:(heights[a+1]-heights[a])*resolution,z:(heights[b+cols]-heights[b])*resolution}
  }
  const contains=(x:number,z:number)=>covers(x,z)&&sample(x,z,profile,2)>0
- return {depth,center,left,right,top,bottom,cols,rows,heights,profile,covers,contains,sample,gradient}
+ return {center,left,right,top,bottom,cols,rows,heights,profile,covers,contains,sample,gradient}
 }

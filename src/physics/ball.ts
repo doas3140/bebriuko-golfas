@@ -1,6 +1,6 @@
 import {Cup,ballRadius,cupRadius} from './cup'
 import {Vector3} from 'three'
-import {distance,height,hole,beyondTrees,surface,byDepth,stream,out,type Point,type Surface} from '../course/active'
+import {distance,height,hole,surface,near,water,wet,deep,lost,out,house,pit,type Point,type Surface} from '../course/active'
 
 // Six clubs with the full-swing totals chosen by the player: 200, 160,
 // 130, 90 and 60 m including roll on level fairway without wind.
@@ -11,7 +11,7 @@ export const clubs = ([
  ['Sandas',59.1,28.53,36,9000],['Pateris',24,0,0,0]
 ] as const).map(([name,carry,speed,angle,spin])=>({name,carry,speed,angle:angle*Math.PI/180,spin}))
 export const putter=clubs.length-1
-export const lie:Record<Surface,number>={tiltas:1,vanduo:0,ferveis:1,rafas:.87,bunkeris:.66,viržiai:.73,miškas:.76,greenas:1}
+export const lie:Record<Surface,number>={kelias:.8,tiltas:1,vanduo:0,ferveis:1,rafas:.87,bunkeris:.66,viržiai:.73,miškas:.76,greenas:1}
 export const radius=.021335,stepTime=1/240
 const gravity=9.81,mass=.04593,density=1.225
 const airFactor=.5*density*Math.PI*radius**2/mass
@@ -28,7 +28,9 @@ export function launch(metres:number){
 export function greenStep(v:Vector3,n:Vector3,dt:number,skid:number){
  const speed=v.length()
  const sliding=Math.min(dt,skid)
- const loss=(slide*sliding+greenDrag*(dt-sliding))*n.y
+ // Grass holds a ball on the steepest parts of the real greens.
+ const steep=1.2*gravity*5/7*Math.sqrt(Math.max(0,1-n.y*n.y))
+ const loss=(slide*sliding+Math.max(greenDrag,steep)*(dt-sliding))*n.y
  v.projectOnPlane(n).setLength(speed)
  const downhill=new Vector3(0,-gravity,0).projectOnPlane(n)
  v.addScaledVector(downhill,sliding+(dt-sliding)*5/7)
@@ -37,12 +39,14 @@ export function greenStep(v:Vector3,n:Vector3,dt:number,skid:number){
 // Normal restitution, turf deformation loss (per m/s of normal impact),
 // rolling deceleration in m/s². Soft turf dissipates more on steep impacts.
 const ground:Record<Surface,[number,number,number]>={
- tiltas:[.45,.02,.9],vanduo:[0,1,10],ferveis:[.35,.031,1.05],greenas:[.27,.050,greenDrag],rafas:[.17,.077,3.7],
+ kelias:[.42,.025,1.9],tiltas:[.45,.02,.9],vanduo:[0,1,10],ferveis:[.35,.031,1.05],greenas:[.27,.050,greenDrag],rafas:[.17,.077,3.7],
  bunkeris:[.04,.18,2.1],viržiai:[.1,.10,5],miškas:[.12,.09,4]
 }
+export const rollDrag=(s:Surface)=>ground[s][2]
 export const onGround=(p:Point)=>new Vector3(p.x,height(p.x,p.z)+radius,p.z)
 function normal({x,z}:Point){
- for(const b of hole.bunkers)if(b.covers(x,z)&&!hole.green.contains(x,z)){
+ const b=pit(x,z)
+ if(b){
    const slope=b.gradient(x,z)
    return new Vector3(-slope.x,1,-slope.z).normalize()
  }
@@ -137,7 +141,7 @@ export class Ball {
    const speed=this.v.length()
    if(speed<=drag*dt&&downhill.length()<=drag){
      this.v.setScalar(0)
-     return s==='miškas'?'penalty':'rest'
+     return s==='miškas'&&deep(this.p.x,this.p.z)>9?'penalty':'rest'
    }
    this.v.projectOnPlane(n).setLength(speed)
    this.v.addScaledVector(downhill,dt)
@@ -167,8 +171,7 @@ export class Ball {
      return result
    }
    const travel=this.v.length()*dt
-   const nearWater=stream&&Math.abs(stream.signed(this.p.x,this.p.z))<travel+3
-   if(travel>.03&&(nearWater||hole.bunkers.some(b=>b.covers(this.p.x,this.p.z,travel)))){
+   if(travel>.03&&(water(this.p.x,this.p.z).shore<travel+3||hole.bunkers.some(b=>b.covers(this.p.x,this.p.z,travel)))){
      const count=Math.ceil(travel/.03)
      for(let i=0;i<count;i++){
        const end=this.advance(dt/count,wind)
@@ -194,24 +197,27 @@ export class Ball {
      }
    }else this.flight(dt,wind,p.y-floor)
    p.addScaledVector(before,dt/2).addScaledVector(v,dt/2)
-   if(stream){
-     if(stream.wet(p.x,p.z)){
-       this.entry??={x:p.x,z:p.z}
-       if(this.rolling||p.y<=stream.level+radius){
-         p.y=stream.level
-         v.setScalar(0)
-         return 'water'
-       }
-     }else this.entry=undefined
-   }
+   if(wet(p.x,p.z)){
+     this.entry??={x:p.x,z:p.z}
+     const {level}=water(p.x,p.z)
+     if(p.y<=level+radius){
+       p.y=level
+       v.setScalar(0)
+       return 'water'
+     }
+   }else this.entry=undefined
    if(out(p.x,p.z)&& (this.rolling||p.y<=height(p.x,p.z)+radius))return 'ob'
-   if(beyondTrees(p.x,p.z))return 'penalty'
+   if(lost(p.x,p.z,p.y-floor))return 'penalty'
+   const wall=house(p.x,p.z)
+   if(wall&&p.y<height(p.x,p.z)+wall.h){
+     p.x=x;p.z=z
+     v.x*=-.35;v.z*=-.35
+   }
    this.cooldown-=dt
    if(this.cooldown<=0){
-     for(const t of byDepth.get(Math.floor(p.z/8))??[]){
-       if(!t.round&&(Math.abs(t.z-p.z)>3.4||Math.abs(t.x-p.x)>3.4))continue
+     for(const t of near(p.x,p.z)){
        const h=(p.y-height(t.x,t.z))/t.h
-       const reach=t.round?Math.max(.25,4.4*Math.sqrt(Math.max(0,1-((h-.58)/.46)**2))):h<.2?.25:t.h*.195*(1.03-h)/.83
+       const reach=t.kind===1?t.round*Math.min(1,1.03-h):Math.max(t.trunk,t.round*Math.sqrt(Math.max(0,1-((h-t.top)/t.half)**2)))
        if(h>1.03||distance(p,t)>reach)continue
        const n=new Vector3(p.x-t.x,0,p.z-t.z).normalize()
        if(v.dot(n)>=0)continue
@@ -222,7 +228,7 @@ export class Ball {
      }
    }
    const nextFloor=height(p.x,p.z)+radius
-   if(this.rolling&&p.y>nextFloor+.001&&hole.bunkers.some(b=>b.contains(p.x,p.z))){
+   if(this.rolling&&p.y>nextFloor+.001&&pit(p.x,p.z)?.contains(p.x,p.z)){
      this.rolling=false
      this.omega.crossVectors(new Vector3(0,1,0),v).divideScalar(radius)
    }

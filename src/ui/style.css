@@ -109,3 +109,15 @@ strong{font-size:26px;color:var(--gold)}
 /* Past the mark is a harder swing than full. */
 .extra .track{background:linear-gradient(90deg,#fff3 var(--full),#f0443f88 0)}
 .extra .track::after{content:"";position:absolute;left:var(--full);top:-3px;height:16px;border-left:2px solid #fff4d9}
+#chartOpen{display:inline-flex;align-items:center;gap:7px;width:auto;min-width:0;height:auto;aspect-ratio:auto;padding:6px 13px;font-size:inherit;vertical-align:middle;color:var(--gold);background:#073f36;border-color:#fff5}
+#chartOpen svg{width:1.15em;height:1.15em}
+#chartBox{width:min(96vw,720px);max-width:none;max-height:96dvh;padding:14px;overflow:hidden}
+#chartBox[open]{display:flex;flex-direction:column;gap:8px}
+#chartBox h2{font-size:24px;margin:0}
+.scroll{overflow:auto;border-radius:16px;touch-action:pan-x pan-y;min-height:0}
+#chart{position:relative;width:max(100%,460px)}
+#chart canvas{display:block;width:100%;height:100%;position:static}
+#chart button{position:absolute;transform:translate(-50%,-50%);width:30px;min-width:0;height:30px;margin:0;font-size:14px;font-weight:800;color:#fff;border:2px solid #fff4d6;touch-action:pan-x pan-y}
+#chart .active{background:#db283c;border-color:var(--gold);width:40px;height:40px;font-size:18px;z-index:1}
+#chartBox .credit{font-size:10px;opacity:.7;margin:0}
+#chartBox .actions button{width:auto;margin:0;font-size:15px;padding:0 18px}

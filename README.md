@@ -4,7 +4,7 @@
 
 **Žaisti: https://doas3140.github.io/bebriuko-golfas/**
 
-Trys duobutės (10, 11, 12) pagal tikrą aikštyną prie Druskininkų. Asmeninis, neoficialus projektas, su golfo klubu nesusijęs.
+Visos 18 duobučių pagal tikrą aikštyną prie Druskininkų, viename išmatuoto reljefo žemėlapyje. Asmeninis, neoficialus projektas, su golfo klubu nesusijęs.
 
 ## Paleidimas
 
@@ -15,4 +15,4 @@ npm run dev
 
 Kiekvienas `main` šakos pakeitimas automatiškai publikuojamas per GitHub Pages. Išsamus aprašymas: [APRASYMAS.md](APRASYMAS.md).
 
-Reljefo duomenys: Copernicus DEM GLO-30 (© DLR e.V. 2010–2014 ir © Airbus Defence and Space GmbH 2014–2018, pateikia COPERNICUS, Europos Sąjunga ir ESA), EU-DEM. Upelio vieta: © OpenStreetMap dalyviai.
+Reljefas ir ortofoto: © Nacionalinė žemės tarnyba prie AM (geoportal.lt, CC BY 4.0). Keliai, pastatai, vanduo: © OpenStreetMap bendradarbiai (ODbL). Išsamiau: [reference/duomenys/README.md](reference/duomenys/README.md).

@@ -1,9 +1,11 @@
 import * as T from 'three'
 import {hazards} from './hazards'
 import {bird} from './bird'
-import {active,stream,distance,height,surface,hole,random,type Surface} from '../course/active'
+import {active,distance,height,surface,hole,random,pit as pitAt,type Surface} from '../course/active'
+import * as course from '../course/map'
+import {colors,meadow,overview} from './ground'
 import {forest} from './models'
-import {grass,grassMap,soften,turf,turfNoise} from './grass'
+import {density,grass,grassMap,soften,turf,turfNoise} from './grass'
 import {assets,type Pose} from './assets'
 import type {Round} from '../game/round'
 import {onGround,radius,ballRadius,cupRadius,putter} from '../physics/ball'
@@ -21,7 +23,7 @@ function pitMesh(b:typeof hole.bunkers[number],map:T.Texture,stride=1){
    profile[2*k]=b.profile[2*source]
    profile[2*k+1]=b.profile[2*source+1]
    positions.push(x,b.heights[source],z)
-   uv.push((x+220)/320,1-(z+80)/620)
+   uv.push((x-active.view.left)/active.view.width,1-(z-active.view.top)/active.view.depth)
    if(i>0&&j>0&&i<cols-2&&j<rows-2)
      indices.push(k,k+cols,k+cols+1,k,k+cols+1,k+1)
  }
@@ -57,6 +59,7 @@ function pitMesh(b:typeof hole.bunkers[number],map:T.Texture,stride=1){
      '#include <begin_vertex>','#include <begin_vertex>\nbank=profile;groundXZ=position.xz;')
    shader.fragmentShader=varyings+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
+     if(length(groundXZ)<${cupRadius}) discard;
      float d=bank.x, depth=bank.y;
      vec2 p=groundXZ;
      float grain=fract(52.982*fract(dot(floor(p*70.),vec2(.06711,.005837))));
@@ -84,7 +87,8 @@ function pitMesh(b:typeof hole.bunkers[number],map:T.Texture,stride=1){
 
 // Keep every metre along the perimeter at both detail levels. A fan
 // joins those samples to the coarse interior without T-junctions.
-function tile(left:number,top:number,w:number,h:number,step:number){
+function tile(left:number,top:number,w:number,h:number,step:number,
+ paint=(x:number,z:number)=>[(x-active.view.left)/active.view.width,1-(z-active.view.top)/active.view.depth]){
  const positions:number[]=[],uv:number[]=[],indices:number[]=[]
  const vertices=new Map<number,number>()
  function vertex(i:number,j:number){
@@ -93,7 +97,7 @@ function tile(left:number,top:number,w:number,h:number,step:number){
    const x=left+i,z=top+j,id=positions.length/3
    vertices.set(key,id)
    positions.push(x,active.terrain(x,z),z)
-   uv.push((x+220)/320,1-(z+80)/620)
+   uv.push(...paint(x,z))
    return id
  }
  for(let j=0;j<h;j+=step)for(let i=0;i<w;i+=step){
@@ -127,22 +131,37 @@ function tile(left:number,top:number,w:number,h:number,step:number){
 }
 
 function land(scene:T.Scene){
- const colors:Record<Surface,number>={tiltas:0x775037,vanduo:0x766847,ferveis:0x8ac746,rafas:0x539539,greenas:0xb6df61,bunkeris:0x8ac746,viržiai:0xb38364,miškas:0x376b40}
+ const {view:{left,top,width,depth}}=active
  const canvas=document.createElement('canvas')
- const w=canvas.width=960,h=canvas.height=1860
+ const w=canvas.width=width*density,h=canvas.height=depth*density
  const ctx=canvas.getContext('2d')!,im=ctx.createImageData(w,h)
- for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-   const x=i/3-220,z=j/3-80,s=surface(x,z)
-   const color=stream&&Math.abs(stream.signed(x,z))<2.8?0x896338:colors[s]
-   let k=1+(random()-.5)*(s==='viržiai'?.38:.038)
-   if(s==='ferveis'&&Math.sin((z-x*.28)*.39)>0)k*=.935
-   if(s==='greenas'&&(!hole.green.contains(x-1,z)||!hole.green.contains(x+1,z)||!hole.green.contains(x,z-1)||!hole.green.contains(x,z+1)))k*=.87
-   const idx=(j*w+i)*4
-   im.data[idx]=(color>>16)*k;im.data[idx+1]=((color>>8)&255)*k;im.data[idx+2]=(color&255)*k;im.data[idx+3]=255
+ const kinds:Surface[]=new Array(w*h)
+ for(let j=0;j<h;j++)for(let i=0;i<w;i++)kinds[j*w+i]=surface(left+(i+.5)/density,top+(j+.5)/density)
+ for(let j=0,k=0;j<h;j++)for(let i=0;i<w;i++,k++){
+   const x=left+(i+.5)/density,z=top+(j+.5)/density,s=kinds[k]
+   const color=s==='rafas'&&active.cover(x,z)===1?meadow:colors[s]
+   let light=1+(random()-.5)*(s==='viržiai'?.38:.038)
+   if(s==='ferveis'&&Math.sin((z-x*.28)*.39)>0)light*=.935
+   if(s==='greenas'&&[k-3,k+3,k-3*w,k+3*w].some(n=>kinds[n]!=='greenas'))light*=.87
+   im.data[4*k]=(color>>16)*light;im.data[4*k+1]=((color>>8)&255)*light;im.data[4*k+2]=(color&255)*light;im.data[4*k+3]=255
  }
+ // The sun's shadow map only follows the ball, so trees get a painted shade.
+ for(const t of active.trees){
+   const r=t.round*1.12,cx=t.x+Math.min(9,t.h*.29),cz=t.z-Math.min(6,t.h*.2)
+   for(let j=Math.max(0,Math.floor((cz-r-top)*density));j<Math.min(h,(cz+r-top)*density);j++)
+     for(let i=Math.max(0,Math.floor((cx-r-left)*density));i<Math.min(w,(cx+r-left)*density);i++){
+       const d=((left+(i+.5)/density-cx)**2+(top+(j+.5)/density-cz)**2)/(r*r),k=4*(j*w+i)
+       if(d<1&&im.data[k+3]===255){
+         const light=1-.3*Math.min(1,(1-d)*2.2)
+         for(let c=0;c<3;c++)im.data[k+c]*=light
+         im.data[k+3]=254 // overlapping crowns shade once
+       }
+     }
+ }
+ for(let k=3;k<im.data.length;k+=4)im.data[k]=255
  im.data.set(soften(im.data,w,h,4))
  ctx.putImageData(im,0,0)
- const mask=grassMap(),noise=turfNoise()
+ const mask=grassMap(kinds,w,h),noise=turfNoise()
  const map=new T.CanvasTexture(canvas);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4
  const material=new T.MeshStandardMaterial({map,flatShading:true})
  // Cut through the actual turf so the near lip occludes the falling ball.
@@ -150,11 +169,12 @@ function land(scene:T.Scene){
    shader.uniforms.grass={value:mask};shader.uniforms.turfNoise={value:noise}
    shader.fragmentShader=turf.head+shader.fragmentShader.replace('#include <map_fragment>',`
      #include <map_fragment>
-     vec2 ground=vMapUv*vec2(320.,-620.)+vec2(-220.,540.);
+     vec2 ground=vMapUv*vec2(${width}.,-${depth}.)+vec2(${left.toFixed(1)},${(top+depth).toFixed(1)});
      if(length(ground)<${cupRadius}) discard;
      ${turf.body}
    `)
  }
+ material.customProgramCacheKey=()=>'land'+hole.n
  const chunks:T.LOD[]=[]
  function chunk(x:number,z:number,near:T.Mesh,far:T.Mesh,range:number){
    const group=new T.LOD()
@@ -168,12 +188,28 @@ function land(scene:T.Scene){
    scene.add(group)
    chunks.push(group)
  }
- for(let z=-80;z<540;z+=32)for(let x=-220;x<100;x+=32){
-   const h=Math.min(32,540-z)
-   const near=new T.Mesh(tile(x,z,32,h,1),material)
+ for(let z=top;z<top+depth;z+=32)for(let x=left;x<left+width;x+=32){
+   const near=new T.Mesh(tile(x,z,32,32,1),material)
    near.receiveShadow=true
-   if(stream&&Math.abs(stream.signed(x+16,z+h/2))<30||hole.bunkers.some(b=>x<b.right&&x+32>b.left&&z<b.bottom&&z+h>b.top))scene.add(near)
-   else chunk(x+16,z+h/2,near,new T.Mesh(tile(x,z,32,h,4),material),75)
+   const wet=[4,16,28].some(u=>[4,16,28].some(v=>active.water(x+u,z+v).shore<8))
+   if(hole.bunkers.some(b=>x<b.right&&x+32>b.left&&z<b.bottom&&z+32>b.top))scene.add(near)
+   else chunk(x+16,z+16,near,new T.Mesh(tile(x,z,32,32,4),material),wet?120:75)
+ }
+ // Beyond the window the same relief continues over the neighbouring holes.
+ const picture=new T.CanvasTexture(overview(false));picture.colorSpace=T.SRGBColorSpace;picture.anisotropy=4
+ const field=new T.MeshStandardMaterial({map:picture})
+ const cuts=(from:number,size:number)=>{
+   const out=[]
+   for(let a=from-256;a<from;a+=64)out.push([a,64])
+   for(let a=from;a<from+size;a+=64)out.push([a,Math.min(64,from+size-a)])
+   for(let a=from+size;a<from+size+256;a+=64)out.push([a,64])
+   return out
+ }
+ for(const [z,b] of cuts(top,depth))for(const [x,a] of cuts(left,width)){
+   if(x>=left&&x<left+width&&z>=top&&z<top+depth)continue
+   const mesh=new T.Mesh(tile(x,z,a,b,8,(x,z)=>[active.east(x,z)/course.width,1-active.south(x,z)/course.depth]),field)
+   mesh.receiveShadow=true
+   scene.add(mesh)
  }
  for(const b of hole.bunkers){
    const far=pitMesh(b,map,4)
@@ -187,7 +223,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
  renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap
  const scene=new T.Scene(),camera=new T.PerspectiveCamera(48,1,.05,1100)
  const mapCamera=new T.OrthographicCamera(-1,1,1,-1,.1,950)
- mapCamera.rotation.x=-Math.PI/2;mapCamera.position.set(-56,500,230)
+ mapCamera.rotation.x=-Math.PI/2;mapCamera.position.y=500
  scene.background=new T.Color('#426b40')
  scene.fog=new T.FogExp2('#c4e3de',.0048)
  const sky=new T.Mesh(new T.SphereGeometry(800,32,20),new T.ShaderMaterial({
@@ -263,14 +299,10 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
    camera.aspect=w/h
    const horizontal=w>h
    mapCamera.rotation.set(-Math.PI/2,0,horizontal?Math.PI/2:0,'XYZ')
-   let range=horizontal?Math.max(134,280/camera.aspect):Math.max(300,126/camera.aspect)
-   mapCamera.position.x=horizontal?-56-range*55/h:-56
-   if(hole.n!==10){
-     const half=hole.tees.white.z/2
-     const {middle,span}=active.overview
-     range=horizontal?Math.max(span/(1-80/h),(half+35)/camera.aspect):Math.max(half+48,span/camera.aspect)
-     mapCamera.position.set(horizontal?middle-range*65/h:middle,500,half-(horizontal?0:12))
-   }
+   const {left,right,top,bottom}=active.box
+   const middle=(left+right)/2,span=(right-left)/2+(horizontal?22:34),half=(bottom-top)/2
+   const range=horizontal?Math.max(span/(1-80/h),(half+35)/camera.aspect):Math.max(half+48,span/camera.aspect)
+   mapCamera.position.set(horizontal?middle-range*65/h:middle,500,(top+bottom)/2-(horizontal?0:12))
    mapCamera.top=range;mapCamera.bottom=-range;mapCamera.left=-range*camera.aspect;mapCamera.right=range*camera.aspect
    mapCamera.updateProjectionMatrix()
  }
@@ -374,7 +406,7 @@ export async function world(canvas:HTMLCanvasElement,renderer=new T.WebGLRendere
      const zoom=phase==='follow'&&!putting?T.MathUtils.smoothstep(distance(p),20,30):0
      ball.scale.setScalar(1+zoom*Math.max(0,camera.position.distanceTo(ball.position)*.17-1))
      ball.position.y+=ballRadius*ball.scale.x-radius
-     const pit=hole.bunkers.find(b=>b.covers(p.x,p.z)&&!hole.green.contains(p.x,p.z))
+     const pit=pitAt(p.x,p.z)
      const back=following&&!putting?7:putting?(portrait?5.7:3.5):portrait?Math.max(5.65,3.27/camera.aspect):5.25
      camera.position.copy(p).addScaledVector(dir,-back)
      camera.position.y+=following&&!putting?3.1:putting?2.45:2.08
